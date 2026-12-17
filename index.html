@@ -1,0 +1,2512 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>焦糖楓｜辦公室訂便當即時點餐系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+TC:wght@400;500;700;900&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink-red: #c93b32;
+      --ink-red-dark: #a62b23;
+      --paper-bg: #f3efe8;
+      --text-main: #3d2e28;
+      --text-muted: #8a7b70;
+    }
+
+    /* 展開客製化面板（跨全寬 Liquid Glass，與點擊同步出現） */
+    .custom-drawer-row {
+      grid-column: 1 / -1;
+      position: relative;
+      z-index: 20;
+      background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.92) 0%,
+        rgba(255, 248, 243, 0.85) 100%
+      );
+      -webkit-backdrop-filter: blur(28px) saturate(200%);
+      backdrop-filter: blur(28px) saturate(200%);
+      border: 1.5px solid rgba(201, 59, 50, 0.45);
+      border-radius: 26px;
+      box-shadow:
+        0 20px 48px rgba(72, 54, 42, 0.14),
+        inset 0 2px 3px rgba(255, 255, 255, 1);
+      animation: drawerFadeIn 2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes drawerFadeIn {
+      0% { opacity: 0; transform: translateY(-8px) scale(0.99); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    body {
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background-color: var(--paper-bg);
+      color: var(--text-main);
+    }
+
+    .font-poster {
+      font-family: "Zen Maru Gothic", "Noto Sans TC", sans-serif;
+    }
+
+    .font-calligraphy {
+      font-family: "Ma Shan Zheng", "DFKai-SB", "BiauKai", serif;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 和風海報雙朱紅粗線 */
+    .poster-double-rule {
+      border-top: 3px solid var(--ink-red);
+      border-bottom: 1.5px solid var(--ink-red);
+      height: 7px;
+    }
+
+    /* Liquid Glass 液態玻璃高分離度菜單網格 */
+    .menu-poster-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      position: relative;
+      align-items: start;
+      transition: all 260ms ease;
+    }
+
+    @media (min-width: 768px) {
+      .menu-poster-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px;
+      }
+    }
+
+    .menu-cell {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.78) 0%,
+        rgba(255, 255, 255, 0.22) 48%,
+        rgba(255, 255, 255, 0.56) 100%
+      );
+      -webkit-backdrop-filter: blur(28px) saturate(215%);
+      backdrop-filter: blur(28px) saturate(215%);
+      border: 1.5px solid rgba(255, 255, 255, 0.92);
+      border-radius: 28px;
+      box-shadow:
+        0 14px 34px rgba(72, 54, 42, 0.11),
+        0 3px 10px rgba(72, 54, 42, 0.05),
+        inset 0 2.5px 3px rgba(255, 255, 255, 1),
+        inset 0 -4px 10px rgba(255, 255, 255, 0.45),
+        inset 0 -1.5px 3px rgba(165, 148, 132, 0.22);
+      transition:
+        transform 4.2s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 4.2s cubic-bezier(0.22, 1, 0.36, 1),
+        background 2.8s ease,
+        border-color 2.8s ease,
+        filter 4.2s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 4.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 玻璃頂部圓弧鏡面高光折射 */
+    .menu-cell::before {
+      content: "";
+      position: absolute;
+      inset: 1px;
+      border-radius: 27px;
+      background:
+        radial-gradient(ellipse at 25% 0%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 58%),
+        linear-gradient(
+          130deg,
+          rgba(255, 255, 255, 0.72) 0%,
+          rgba(255, 255, 255, 0) 38%,
+          rgba(255, 255, 255, 0.34) 100%
+        );
+      pointer-events: none;
+      opacity: 0.9;
+      transition: opacity 1.2s ease;
+    }
+
+    /* 2D 波動方程式水波漣漪 Canvas（疊在背景上、文字下，不攔截點擊） */
+    .ripple-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+      border-radius: inherit;
+    }
+
+    /* 文字與印章浮貼貼紙擬真層（浮在液態玻璃與漣漪之上） */
+    .menu-cell > *:not(.ripple-canvas) {
+      position: relative;
+      z-index: 6;
+      transition: transform 4.2s cubic-bezier(0.22, 1, 0.36, 1), filter 4.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .menu-cell h3,
+    .menu-cell .font-poster {
+      text-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.95),
+        0 3px 6px rgba(105, 38, 28, 0.22),
+        0 6px 14px rgba(105, 38, 28, 0.12);
+    }
+
+    .menu-cell p {
+      text-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.85),
+        0 2px 4px rgba(72, 54, 42, 0.12);
+    }
+
+    .menu-cell span.rounded-full {
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 3px 6px rgba(140, 42, 34, 0.22), 0 1px 0 rgba(255, 255, 255, 1) inset;
+    }
+
+    .menu-cell:hover > *:not(.ripple-canvas) {
+      transform: translateY(-4px);
+      filter: drop-shadow(0 8px 12px rgba(105, 38, 28, 0.18));
+    }
+
+    /* 滑鼠指上：緩慢優雅浮起發光 */
+    .menu-cell:hover {
+      background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.9) 0%,
+        rgba(255, 252, 248, 0.42) 50%,
+        rgba(255, 246, 242, 0.78) 100%
+      );
+      border-color: rgba(255, 255, 255, 1);
+      transform: translateY(-10px) scale(1.06);
+      box-shadow:
+        0 32px 64px rgba(120, 58, 42, 0.18),
+        0 0 32px rgba(255, 255, 255, 1),
+        0 0 22px rgba(201, 59, 50, 0.24),
+        inset 0 3px 4px rgba(255, 255, 255, 1),
+        inset 0 -5px 12px rgba(255, 255, 255, 0.55);
+      z-index: 2;
+    }
+
+    .menu-cell:hover::before {
+      opacity: 1;
+    }
+
+    /* 點開某一道菜時：其他未選卡片緩慢退後並毛玻璃霧化 */
+    .menu-poster-grid.has-active-dish .menu-cell:not(.is-selected) {
+      filter: blur(6px) saturate(78%);
+      opacity: 0.48;
+      transform: scale(0.975);
+    }
+
+    .menu-poster-grid.has-active-dish .menu-cell:not(.is-selected):hover {
+      filter: blur(1.5px) saturate(95%);
+      opacity: 0.85;
+      transform: translateY(-3px) scale(0.992);
+    }
+
+    /* 被選中的 Liquid Glass 卡片：等比例抬起放大 1.2 倍，不改變長寬比 */
+    .menu-cell.is-selected {
+      position: relative;
+      z-index: 15;
+      transform-origin: center center;
+      background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.94) 0%,
+        rgba(255, 244, 240, 0.74) 100%
+      );
+      border: 1.5px solid rgba(201, 59, 50, 0.78);
+      box-shadow:
+        0 34px 70px rgba(201, 59, 50, 0.24),
+        0 0 0 4px rgba(201, 59, 50, 0.12),
+        0 0 36px rgba(255, 255, 255, 0.95),
+        inset 0 3px 4px rgba(255, 255, 255, 1);
+      transform: translateY(-10px) scale(1.2);
+    }
+
+    /* 桌機右側懸浮點餐單側邊欄 */
+    @media (min-width: 1024px) {
+      .desktop-cart-floating {
+        position: fixed;
+        top: 84px;
+        right: 20px;
+        width: 310px;
+        max-height: calc(100vh - 104px);
+        overflow-y: auto;
+        z-index: 30;
+      }
+      .order-main-with-cart {
+        padding-right: 334px;
+      }
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(201, 59, 50, 0.28); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(201, 59, 50, 0.48); }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-[#c93b32]/20 selection:text-[#c93b32]">
+
+  <!-- 全域 Toast 提示訊息 -->
+  <div id="uiToast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] hidden pointer-events-none">
+    <div id="uiToastInner" class="px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-bold flex items-center gap-2 backdrop-blur-md border"></div>
+  </div>
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-40 bg-[#f6f1e7]/85 backdrop-blur-md border-b border-[#c93b32]/25">
+    <div class="max-w-[1380px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- 左側品牌標誌 -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#e05131] to-[#b82d24] flex items-center justify-center shadow-md border border-white/40 shrink-0 overflow-hidden select-none">
+          <span class="font-poster font-black text-white text-[22px] leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.25)]">焦</span>
+        </div>
+        <div class="min-w-0">
+          <div class="font-poster font-black text-base sm:text-lg text-[#c93b32] leading-none truncate">焦糖楓｜辦公室訂便當</div>
+          <div class="text-[10px] font-bold tracking-wider text-[#8a7b70] mt-0.5 truncate">JIAO TANG FENG</div>
+        </div>
+        <span id="uiSyncBadge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-800 ml-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span> 本機模式
+        </span>
+      </div>
+
+      <!-- 右側三大分頁導覽 -->
+      <nav class="flex items-center gap-1 sm:gap-1.5 bg-white/60 p-1 rounded-full border border-[#c93b32]/25 shrink-0">
+        <button type="button" data-tab="order" class="nav-tab-btn px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition bg-[#c93b32] text-[#f6f1e7] flex items-center gap-1">
+          <span>同事點餐</span>
+        </button>
+        <button type="button" data-tab="admin" class="nav-tab-btn px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition text-[#c93b32] hover:bg-[#c93b32]/10 flex items-center gap-1">
+          <span>統計與收款</span>
+          <span id="uiBadgeOrderCount" class="px-1.5 py-0.2 rounded-full bg-[#c93b32]/15 text-[#c93b32] text-[10px] font-black tabular-nums">0</span>
+        </button>
+        <button type="button" data-tab="database" class="nav-tab-btn px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition text-[#c93b32] hover:bg-[#c93b32]/10 flex items-center gap-1">
+          <span>餐廳資料庫</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-[1380px] mx-auto px-3 sm:px-6 py-5 sm:py-6">
+
+    <!-- ==================== 分頁 1：同事點餐 ==================== -->
+    <section id="viewOrder" class="order-main-with-cart">
+      <!-- 結單提示橫幅 -->
+      <div id="uiClosedBanner" class="hidden mb-4 p-3.5 rounded-2xl bg-[#c93b32] text-[#f6f1e7] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md">
+        <span>■ 本團目前已結單，停止接收新訂單（如需補點請聯繫主揪重新開放）</span>
+      </div>
+
+      <!-- 海報標頭區：餐廳資訊在左，焦糖楓 Logo 在右方空白處同一列 -->
+      <div class="mb-5">
+        <div class="poster-double-rule mb-3"></div>
+        <div class="flex items-center justify-between gap-4 py-1">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2 mb-1.5">
+              <span id="uiCategoryBadge" class="px-2.5 py-0.5 rounded-full border border-[#c93b32]/40 bg-[#c93b32]/10 text-[#c93b32] text-xs font-bold">同步中</span>
+              <span id="uiCutoffBadge" class="px-2.5 py-0.5 rounded-full border border-[#8a7b70]/40 bg-white/60 text-[#8a7b70] text-xs font-bold">請稍候</span>
+              <span id="uiOpenStatusPill" class="px-2.5 py-0.5 rounded-full border border-emerald-700/40 bg-emerald-700/10 text-emerald-800 text-xs font-bold">● 連線同步中</span>
+            </div>
+            <h1 id="uiShopName" class="font-poster font-black text-2xl sm:text-3xl text-[#c93b32] tracking-wide truncate">載入今日菜單中...</h1>
+            <div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm font-bold text-[#8a7b70]">
+              <span id="uiShopPhone"></span>
+              <span id="uiShopNote"></span>
+              <a id="uiMapsLink" href="#" target="_blank" rel="noopener noreferrer"
+                class="hidden inline-flex items-center gap-1 text-[#c93b32] hover:underline ml-1">
+                <span>Google Maps</span> ↗
+              </a>
+            </div>
+          </div>
+          <!-- 餐廳名稱右側原始公司 Logo（原封不動放置） -->
+          <div class="shrink-0 flex items-center justify-end">
+            <img
+              id="uiHeaderLogoImg"
+              src="https://drive.google.com/thumbnail?id=12JyTprEFnnodQwjtiPrth4tPz0ET004z&sz=w1000"
+              alt="焦糖楓 JIAO TANG FENG Logo"
+              class="h-16 sm:h-20 md:h-24 w-auto object-contain rounded-xl"
+              onerror="this.style.display='none'; document.getElementById('uiHeaderLogoFallback').classList.remove('hidden');"
+            />
+            <label
+              id="uiHeaderLogoFallback"
+              title="預覽環境找不到本機檔名，點擊可直接選取你的 Logo 原圖"
+              class="hidden cursor-pointer h-16 sm:h-20 md:h-24 px-3 rounded-xl border-2 border-dashed border-[#c93b32]/40 bg-white/60 hover:bg-white/90 text-[#c93b32] text-[10px] sm:text-xs font-bold flex flex-col items-center justify-center text-center leading-tight transition"
+            >
+              <span>點此載入</span>
+              <span>Logo 原圖</span>
+              <input
+                type="file"
+                accept="image/*"
+                class="hidden"
+                onchange="(function(inp){ const f = inp.files && inp.files[0]; if(!f) return; const r = new FileReader(); r.onload = function(e){ const img = document.getElementById('uiHeaderLogoImg'); img.src = e.target.result; img.style.display = 'block'; document.getElementById('uiHeaderLogoFallback').classList.add('hidden'); }; r.readAsDataURL(f); })(this)"
+              />
+            </label>
+          </div>
+        </div>
+        <div class="poster-double-rule mt-3"></div>
+      </div>
+
+      <!-- 多餐廳聯開切換列 -->
+      <div id="uiMultiShopBar" class="hidden mb-4 p-2.5 rounded-2xl bg-white/60 backdrop-blur-md border border-[#c93b32]/25 flex flex-wrap items-center gap-2">
+        <span class="text-xs font-black text-[#c93b32] px-1">今日聯開店家：</span>
+        <div id="uiMultiShopPills" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- 分類篩選列 -->
+      <div id="uiCategoryFilterBar" class="mb-4 flex flex-wrap gap-1.5"></div>
+
+      <!-- Liquid Glass 多欄菜單網格 -->
+      <div id="uiMenuGrid" class="menu-poster-grid pb-28 lg:pb-10"></div>
+
+      <!-- 桌機版右側懸浮點餐單＋大家已點的清單 -->
+      <aside class="hidden lg:block desktop-cart-floating space-y-4">
+        <div class="p-4 rounded-3xl bg-white/75 backdrop-blur-xl border border-white shadow-[0_12px_36px_rgba(72,54,42,0.12)] space-y-3">
+          <div class="flex items-center justify-between border-b border-[#c93b32]/20 pb-2.5">
+            <h2 class="font-poster font-black text-base text-[#c93b32]">我的點餐單</h2>
+            <span id="uiDesktopCartBadge" class="px-2 py-0.5 rounded-full bg-[#c93b32]/10 text-[#c93b32] text-xs font-bold tabular-nums">0 份</span>
+          </div>
+          <div id="uiDesktopCartList" class="space-y-2 max-h-[260px] overflow-y-auto pr-0.5"></div>
+          <div class="pt-2.5 border-t border-[#c93b32]/20 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#8a7b70]">個人總金額</span>
+              <span id="uiDesktopCartTotal" class="font-poster font-black text-xl text-[#c93b32] tabular-nums">$0</span>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#c93b32] mb-1">姓名 / 部門（自動記憶）</label>
+              <input id="inputColleagueNameDesktop" type="text" placeholder="請輸入你的名字"
+                class="w-full px-3 py-2 rounded-xl border border-[#c93b32]/35 bg-white text-xs font-bold focus:outline-none focus:border-[#c93b32]" />
+            </div>
+            <button id="btnSubmitOrderDesktop" type="button" disabled
+              class="w-full py-2.5 rounded-xl bg-[#c93b32] hover:bg-[#a62b23] disabled:opacity-40 disabled:cursor-not-allowed text-[#f6f1e7] font-poster font-black text-sm shadow transition">
+              確認送出訂單
+            </button>
+          </div>
+        </div>
+
+        <!-- 大家已點的清單 -->
+        <div class="p-4 rounded-3xl bg-white/65 backdrop-blur-xl border border-white/90 shadow-[0_8px_24px_rgba(72,54,42,0.08)] space-y-2.5">
+          <div class="flex items-center justify-between border-b border-[#c93b32]/20 pb-2">
+            <h3 class="font-poster font-black text-sm text-[#c93b32]">大家已點的清單</h3>
+            <span id="uiDesktopOrderedCount" class="text-[11px] font-bold text-[#8a7b70] tabular-nums">0 筆</span>
+          </div>
+          <div id="uiDesktopOrderedList" class="space-y-2 max-h-[240px] overflow-y-auto text-xs pr-0.5"></div>
+        </div>
+      </aside>
+
+      <!-- 手機版右下角懸浮膠囊 -->
+      <button id="btnOpenMobileCart" type="button"
+        class="lg:hidden fixed bottom-5 right-4 z-40 px-4 py-3 rounded-full bg-[#c93b32] text-[#f6f1e7] shadow-[0_10px_28px_rgba(201,59,50,0.4)] font-poster font-black text-sm flex items-center gap-2 border border-white/30">
+        <span>我的點餐單</span>
+        <span id="uiMobileCartSummary" class="px-2 py-0.5 rounded-full bg-white/20 text-xs tabular-nums">0 份 · $0</span>
+      </button>
+
+      <!-- 手機版側邊滑出點餐單抽屜 -->
+      <div id="mobileCartBackdrop" class="lg:hidden hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs"></div>
+      <div id="mobileCartDrawer" class="lg:hidden fixed top-0 right-0 bottom-0 z-50 w-[88vw] max-w-sm bg-[#f6f1e7] shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+        <div class="p-4 border-b border-[#c93b32]/25 flex items-center justify-between bg-white/60">
+          <h2 class="font-poster font-black text-base text-[#c93b32]">我的點餐單</h2>
+          <button id="btnCloseMobileCart" type="button" class="text-sm font-bold text-[#8a7b70] px-2 py-1">關閉 ✕</button>
+        </div>
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+          <div id="uiMobileCartList" class="space-y-2"></div>
+          <div class="p-3.5 rounded-2xl bg-white/70 border border-[#c93b32]/20 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="font-poster font-black text-xs text-[#c93b32]">大家已點的清單</h3>
+              <span id="uiMobileOrderedCount" class="text-[11px] font-bold text-[#8a7b70] tabular-nums">0 筆</span>
+            </div>
+            <div id="uiMobileOrderedList" class="space-y-2 max-h-48 overflow-y-auto text-xs"></div>
+          </div>
+        </div>
+        <div class="p-4 border-t border-[#c93b32]/25 bg-white/75 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-[#8a7b70]">個人總金額</span>
+            <span id="uiMobileCartTotal" class="font-poster font-black text-xl text-[#c93b32] tabular-nums">$0</span>
+          </div>
+          <input id="inputColleagueNameMobile" type="text" placeholder="請輸入你的姓名 / 部門（自動記憶）"
+            class="w-full px-3 py-2 rounded-xl border border-[#c93b32]/35 bg-white text-xs font-bold focus:outline-none focus:border-[#c93b32]" />
+          <button id="btnSubmitOrderMobile" type="button" disabled
+            class="w-full py-2.5 rounded-xl bg-[#c93b32] disabled:opacity-40 text-[#f6f1e7] font-poster font-black text-sm shadow">
+            確認送出訂單
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 2：統計與收款管理（左右雙欄） ==================== -->
+    <section id="viewAdmin" class="hidden space-y-4">
+      <!-- 頂部控制與統計數據列 -->
+      <div class="p-4 rounded-2xl bg-white/75 backdrop-blur-md border border-[#c93b32]/25 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="uiOrderStatusControl"></div>
+          <button id="btnCopyShareLink" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs">
+            複製開團分享連結
+          </button>
+          <button id="btnCopyLineSummary" type="button" class="px-3 py-1.5 rounded-xl border border-[#c93b32] text-[#c93b32] hover:bg-[#c93b32]/10 text-xs font-bold">
+            複製 LINE 叫餐單
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnChangePassword" type="button" class="px-2.5 py-1.5 rounded-xl border border-[#c93b32]/30 text-[#8a7b70] hover:text-[#c93b32] text-xs font-bold">改密碼</button>
+          <button id="btnLockAdmin" type="button" class="px-2.5 py-1.5 rounded-xl border border-[#c93b32]/30 text-[#8a7b70] hover:text-[#c93b32] text-xs font-bold">鎖定管理頁</button>
+          <button id="btnClearAllOrders" type="button" class="px-3 py-1.5 rounded-xl bg-[#c93b32]/10 hover:bg-[#c93b32]/20 text-[#c93b32] text-xs font-bold">清空全部訂單</button>
+        </div>
+      </div>
+
+      <!-- 四格關鍵指標 -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="p-3.5 rounded-2xl bg-white/75 border border-[#c93b32]/20">
+          <div class="text-[11px] font-bold text-[#8a7b70]">總餐點份數</div>
+          <div id="uiStatTotalQty" class="font-poster font-black text-2xl text-[#c93b32] tabular-nums mt-0.5">0</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-white/75 border border-[#c93b32]/20">
+          <div class="text-[11px] font-bold text-[#8a7b70]">應收總金額</div>
+          <div id="uiStatTotalAmount" class="font-poster font-black text-2xl text-[#c93b32] tabular-nums mt-0.5">$0</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-white/75 border border-emerald-700/25">
+          <div class="text-[11px] font-bold text-emerald-800">實際已收款</div>
+          <div id="uiStatPaidReceived" class="font-poster font-black text-2xl text-emerald-700 tabular-nums mt-0.5">$0</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-white/75 border border-blue-700/25">
+          <div class="text-[11px] font-bold text-blue-800">待找零總額</div>
+          <div id="uiStatChangeDue" class="font-poster font-black text-2xl text-blue-700 tabular-nums mt-0.5">$0</div>
+        </div>
+      </div>
+
+      <!-- 左右雙欄獨立滾動面板 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100vh-280px)] lg:min-h-[420px]">
+        <!-- 左欄：分店叫餐彙總 -->
+        <div class="lg:col-span-5 p-4 rounded-2xl bg-white/75 backdrop-blur-md border border-[#c93b32]/25 flex flex-col lg:overflow-hidden">
+          <div class="pb-2.5 mb-2.5 border-b border-[#c93b32]/20 flex items-center justify-between">
+            <h2 class="font-poster font-black text-base text-[#c93b32]">向店家叫餐彙總</h2>
+            <span class="text-[11px] font-bold text-[#8a7b70]">自動依店家與客製分組</span>
+          </div>
+          <div id="uiAggregatedItemsList" class="flex-1 overflow-y-auto space-y-3 pr-1"></div>
+        </div>
+
+        <!-- 右欄：同事個別明細與收款找零 -->
+        <div class="lg:col-span-7 p-4 rounded-2xl bg-white/75 backdrop-blur-md border border-[#c93b32]/25 flex flex-col lg:overflow-hidden">
+          <div class="pb-2.5 mb-2.5 border-b border-[#c93b32]/20 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-poster font-black text-base text-[#c93b32]">同事明細與收款找零</h2>
+            <div class="flex items-center gap-1.5">
+              <button id="btnFilterAllColleagues" type="button" class="px-2.5 py-1 rounded-lg bg-[#c93b32] text-[#f6f1e7] text-xs font-bold">全部</button>
+              <button id="btnFilterUnpaidOnly" type="button" class="px-2.5 py-1 rounded-lg border border-[#c93b32]/40 text-[#c93b32] text-xs font-bold">只看未收齊</button>
+            </div>
+          </div>
+          <div id="uiColleagueOrdersList" class="flex-1 overflow-y-auto space-y-2.5 pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 3：餐廳資料庫 ==================== -->
+    <section id="viewDatabase" class="hidden space-y-4">
+      <div class="p-4 rounded-2xl bg-white/75 backdrop-blur-md border border-[#c93b32]/25 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-poster font-black text-xl text-[#c93b32]">餐廳資料庫</h2>
+          <p class="text-xs text-[#8a7b70] mt-0.5">儲存過的店家可隨時一鍵重開，或加入「多店聯開」同時點餐。</p>
+        </div>
+        <button id="btnOpenNewRepoModal" type="button" class="px-4 py-2 rounded-xl bg-[#c93b32] hover:bg-[#a62b23] text-[#f6f1e7] font-poster font-black text-sm shadow">
+          ＋ 新增餐廳 / 匯入菜單 JSON
+        </button>
+      </div>
+
+      <!-- 切換餐廳時若已有舊單的提醒橫幅 -->
+      <div id="uiSwitchRepoBanner" class="hidden p-4 rounded-2xl bg-amber-50 border-2 border-amber-500 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs sm:text-sm font-bold text-amber-900">
+          即將切換開團店家為「<span id="uiPendingRepoName" class="underline"></span>」，目前仍有舊訂單，請問要怎麼處理？
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnConfirmSwitchClearOrders" type="button" class="px-3 py-1.5 rounded-xl bg-[#c93b32] text-white text-xs font-bold">清空舊單並開新團</button>
+          <button id="btnConfirmSwitchKeepOrders" type="button" class="px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold">保留舊單直接切換</button>
+          <button id="btnCancelSwitchRepo" type="button" class="px-3 py-1.5 rounded-xl border border-amber-600/40 text-amber-900 text-xs font-bold">取消</button>
+        </div>
+      </div>
+
+      <div id="uiRepoCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+  </main>
+
+  <!-- ==================== 彈窗：密碼驗證 ==================== -->
+  <div id="modalPassword" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-xs p-5 rounded-3xl bg-[#f6f1e7] border-2 border-[#c93b32]/40 shadow-2xl space-y-4">
+      <div class="text-center">
+        <h3 class="font-poster font-black text-lg text-[#c93b32]">管理員密碼驗證</h3>
+        <p class="text-xs text-[#8a7b70] mt-1">請輸入管理密碼以進入此頁面</p>
+      </div>
+      <div class="space-y-2">
+        <input id="inputAdminPassword" type="password" inputmode="numeric" placeholder="請輸入管理密碼"
+          class="w-full px-3.5 py-2.5 rounded-xl border border-[#c93b32]/40 bg-white text-center font-bold tracking-widest focus:outline-none focus:border-[#c93b32]" />
+        <p id="uiPasswordError" class="hidden text-xs font-bold text-[#c93b32] text-center">密碼錯誤，請重新輸入</p>
+      </div>
+      <div class="flex gap-2">
+        <button id="btnCancelPassword" type="button" class="flex-1 py-2 rounded-xl border border-[#c93b32]/30 text-[#8a7b70] text-xs font-bold">取消</button>
+        <button id="btnSubmitPassword" type="button" class="flex-1 py-2 rounded-xl bg-[#c93b32] text-[#f6f1e7] text-xs font-bold">確認進入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗：修改管理密碼 ==================== -->
+  <div id="modalChangePwd" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-xs p-5 rounded-3xl bg-[#f6f1e7] border-2 border-[#c93b32]/40 shadow-2xl space-y-4">
+      <h3 class="font-poster font-black text-lg text-[#c93b32] text-center">修改管理密碼</h3>
+      <input id="inputNewAdminPassword" type="password" placeholder="請輸入新密碼（至少 4 碼）"
+        class="w-full px-3.5 py-2.5 rounded-xl border border-[#c93b32]/40 bg-white text-center font-bold focus:outline-none focus:border-[#c93b32]" />
+      <div class="flex gap-2">
+        <button id="btnCancelChangePwd" type="button" class="flex-1 py-2 rounded-xl border border-[#c93b32]/30 text-[#8a7b70] text-xs font-bold">取消</button>
+        <button id="btnSaveChangePwd" type="button" class="flex-1 py-2 rounded-xl bg-[#c93b32] text-[#f6f1e7] text-xs font-bold">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗：新增 / 編輯餐廳與 JSON 匯入 ==================== -->
+  <div id="modalRepoEditor" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="w-full max-w-2xl p-5 rounded-3xl bg-[#f6f1e7] border-2 border-[#c93b32]/40 shadow-2xl space-y-4 my-auto max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-[#c93b32]/20 pb-2.5">
+        <h3 id="uiRepoModalTitle" class="font-poster font-black text-lg text-[#c93b32]">新增餐廳 / 匯入菜單 JSON</h3>
+        <button id="btnCloseRepoModal" type="button" class="text-sm font-bold text-[#8a7b70] px-2 py-1">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-[#c93b32] mb-1">餐廳名稱 *</label>
+          <input id="inputRepoName" type="text" placeholder="貼上 JSON 可自動帶入" class="w-full px-3 py-2 rounded-xl border border-[#c93b32]/35 bg-white text-xs font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#c93b32] mb-1">電話</label>
+          <input id="inputRepoPhone" type="text" placeholder="貼上 JSON 可自動帶入" class="w-full px-3 py-2 rounded-xl border border-[#c93b32]/35 bg-white text-xs font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#c93b32] mb-1">分類標籤</label>
+          <input id="inputRepoCategory" type="text" value="精選便當" class="w-full px-3 py-2 rounded-xl border border-[#c93b32]/35 bg-white text-xs font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#c93b32] mb-1">結單時間</label>
+          <input id="inputRepoCutoff" type="text" value="10:45 結單" class="w-full px-3 py-2 rounded-xl border border-[#c93b32]/35 bg-white text-xs font-bold" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-bold text-[#c93b32] mb-1">Google Maps 連結（留空自動產生搜尋連結）</label>
+          <input id="inputRepoMaps" type="url" placeholder="https://maps.app.goo.gl/..." class="w-full px-3 py-2 rounded-xl border border-[#c93b32]/35 bg-white text-xs font-bold" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-bold text-[#c93b32] mb-1">外送門檻 / 備註</label>
+          <input id="inputRepoNote" type="text" placeholder="例如：滿 500 元外送、附湯" class="w-full px-3 py-2 rounded-xl border border-[#c93b32]/35 bg-white text-xs font-bold" />
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-[#c93b32]">菜單 JSON（支援巢狀 menuCategories 與店名/電話自動帶入）</label>
+          <button id="btnFillSampleJson" type="button" class="text-[11px] font-bold text-[#c93b32] underline">填入範例 JSON</button>
+        </div>
+        <textarea id="inputRepoJson" rows="7" placeholder='{ "restaurantName": "...", "restaurantPhone": "...", "menuCategories": [...] }'
+          class="w-full p-3 rounded-xl border border-[#c93b32]/35 bg-white text-xs font-mono leading-relaxed focus:outline-none focus:border-[#c93b32]"></textarea>
+        <p id="uiRepoJsonError" class="hidden text-xs font-bold text-[#c93b32]"></p>
+      </div>
+
+      <label class="inline-flex items-center gap-2 text-xs font-bold text-[#3d2e28] cursor-pointer">
+        <input id="chkActivateAfterSave" type="checkbox" checked class="rounded border-[#c93b32] text-[#c93b32]" />
+        <span>儲存後同時設為今日點餐店家</span>
+      </label>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-[#c93b32]/20">
+        <button id="btnCancelRepoModal" type="button" class="px-4 py-2 rounded-xl border border-[#c93b32]/30 text-[#8a7b70] text-xs font-bold">取消</button>
+        <button id="btnSaveRepo" type="button" class="px-5 py-2 rounded-xl bg-[#c93b32] text-[#f6f1e7] text-xs font-bold shadow">儲存餐廳</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 應用程式核心腳本 ==================== -->
+  <script type="module">
+    // =========================================================================
+    // ★ 1. 獨立部署到 GitHub 時的雲端設定（沒有填也可以先正常使用本機模式）
+    //    若之後有申請 Firebase，請把你的 firebaseConfig 內容貼在下面取代 null
+    // =========================================================================
+    const GITHUB_FIREBASE_CONFIG = null;
+    /* 範例格式：
+    const GITHUB_FIREBASE_CONFIG = {
+      apiKey: "你的apiKey",
+      authDomain: "你的專案.firebaseapp.com",
+      projectId: "你的專案ID",
+      storageBucket: "你的專案.firebasestorage.app",
+      messagingSenderId: "你的編號",
+      appId: "你的appId"
+    };
+    */
+
+    // =========================================================================
+    // ★ 2. 水波漣漪物理模擬參數（可依視覺手感自由微調）
+    // =========================================================================
+    const RIPPLE_CONFIG = {
+      waveSpeed: 0.49,       // 波速（擴散與反彈速度）
+      damping: 0.984,        // 阻尼衰減（能撞到邊框反彈回來的餘波）
+      dropStrength: 2.6,     // 點擊力道（大漣漪規模）
+      dropRadius: 22,        // 點擊半徑（寬闊感）
+      brightness: 0.65       // 亮度倍率（淡淡的水波質感）
+    };
+
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== "undefined" ? __app_id : "office-bento-github";
+    const STORAGE_KEY_COLLEAGUE_NAME = "jtf_bento_colleague_name";
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let isCloudReady = false;
+
+    const DEFAULT_RESTAURANTS = [];
+
+    const state = {
+      activeTab: "order",
+      isAdminUnlocked: false,
+      pendingAdminTab: null,
+      adminPassword: "0321",
+      isOrderOpen: true,
+      restaurants: [],
+      activeRepoId: "",
+      activeRepoIds: [],
+      shopName: "尚未設定今日店家",
+      category: "辦公室團購",
+      phone: "",
+      cutoffTime: "請稍候",
+      note: "",
+      mapsUrl: "",
+      menu: [],
+      selectedCategoryFilter: "全部",
+      expandedDishId: null,
+      draft: { singleSelections: {}, multiSelections: [], note: "", quantity: 1 },
+      personalCart: [],
+      orders: [],
+      unpaidFilterOnly: false,
+      editingRepoId: null,
+      pendingSwitchRepo: null
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function generateMapsUrl(name) {
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name || "")}`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = "info") {
+      const box = document.getElementById("uiToast");
+      const inner = document.getElementById("uiToastInner");
+      if (!box || !inner) return;
+      inner.textContent = msg;
+      inner.className = type === "error"
+        ? "px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-bold flex items-center gap-2 backdrop-blur-md border bg-[#c93b32] text-white border-white/30"
+        : "px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-bold flex items-center gap-2 backdrop-blur-md border bg-[#2c211d]/95 text-[#f6f1e7] border-white/20";
+      box.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add("hidden"), 2600);
+    }
+
+    function parseMenuJsonInput(rawStr) {
+      if (!rawStr) throw new Error("JSON 內容不能為空");
+      const parsed = JSON.parse(rawStr);
+      let extractedName = "";
+      let extractedPhone = "";
+      const flatMenu = [];
+
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && Array.isArray(parsed.menuCategories)) {
+        extractedName = parsed.restaurantName || "";
+        extractedPhone = parsed.restaurantPhone || "";
+        let idxCounter = 1;
+        parsed.menuCategories.forEach((cat) => {
+          const catName = cat.categoryName || "精選餐點";
+          (cat.items || []).forEach((it) => {
+            flatMenu.push({
+              id: it.id || `item-${idxCounter++}`,
+              name: it.name || "未命名餐點",
+              category: catName,
+              price: Number(it.price) || 0,
+              desc: it.desc || "",
+              stamps: Array.isArray(it.stamps) ? it.stamps : [],
+              options: Array.isArray(it.options) ? it.options : []
+            });
+          });
+        });
+      } else if (Array.isArray(parsed)) {
+        parsed.forEach((it, idx) => {
+          flatMenu.push({
+            id: it.id || `item-${idx + 1}`,
+            name: it.name || "未命名餐點",
+            category: it.category || "精選餐點",
+            price: Number(it.price) || 0,
+            desc: it.desc || "",
+            stamps: Array.isArray(it.stamps) ? it.stamps : [],
+            options: Array.isArray(it.options) ? it.options : []
+          });
+        });
+      } else {
+        throw new Error("格式不符，請提供包含 menuCategories 的物件或餐點陣列");
+      }
+
+      if (flatMenu.length === 0) throw new Error("菜單中沒有任何餐點項目");
+      return { extractedName, extractedPhone, flatMenu };
+    }
+
+    function getPublicDocRef(docId) {
+      return doc(db, "artifacts", appId, "public", "data", "bento_config", docId);
+    }
+
+    function getOrdersCollectionRef() {
+      return collection(db, "artifacts", appId, "public", "data", "bento_orders");
+    }
+
+    async function syncActiveConfigToCloud() {
+      if (!isCloudReady || !currentUser) return;
+      try {
+        await setDoc(getPublicDocRef("active_session"), {
+          isOrderOpen: state.isOrderOpen,
+          activeRepoId: state.activeRepoId,
+          activeRepoIds: state.activeRepoIds,
+          adminPassword: state.adminPassword,
+          shopName: state.shopName,
+          category: state.category,
+          phone: state.phone,
+          cutoffTime: state.cutoffTime,
+          note: state.note,
+          mapsUrl: state.mapsUrl,
+          menuJson: JSON.stringify(state.menu),
+          updatedAt: Date.now()
+        }, { merge: true });
+      } catch (err) {
+        console.error("Sync active config failed:", err);
+      }
+    }
+
+    async function syncRestaurantsToCloud() {
+      if (!isCloudReady || !currentUser) return;
+      try {
+        await setDoc(getPublicDocRef("restaurants_db"), {
+          reposJson: JSON.stringify(state.restaurants),
+          updatedAt: Date.now()
+        }, { merge: true });
+      } catch (err) {
+        console.error("Sync restaurants failed:", err);
+      }
+    }
+
+    async function initFirebaseAndSync() {
+      try {
+        const configObj = typeof __firebase_config !== "undefined"
+          ? JSON.parse(__firebase_config)
+          : GITHUB_FIREBASE_CONFIG;
+
+        if (!configObj) {
+          // 尚未設定 Firebase 金鑰時，維持本機模式運作（適合剛放上 GitHub 時使用）
+          const statusEl = document.getElementById("uiOpenStatusPill");
+          if (statusEl) {
+            statusEl.textContent = "● 本機模式";
+            statusEl.className = "px-2.5 py-0.5 rounded-full border border-amber-600/40 bg-amber-500/15 text-amber-800 text-xs font-bold";
+          }
+          renderAll();
+          return;
+        }
+
+        const app = initializeApp(configObj);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        if (!currentUser) return;
+        isCloudReady = true;
+
+        const badge = document.getElementById("uiSyncBadge");
+        if (badge) {
+          badge.classList.remove("hidden");
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span> 雲端即時同步`;
+          badge.className = "hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-700/10 text-emerald-800";
+        }
+        const statusEl = document.getElementById("uiOpenStatusPill");
+        if (statusEl) {
+          statusEl.textContent = "● 雲端已連線";
+          statusEl.className = "px-2.5 py-0.5 rounded-full border border-emerald-700/40 bg-emerald-700/10 text-emerald-800 text-xs font-bold";
+        }
+
+        // 監聽目前開團設定
+        onSnapshot(getPublicDocRef("active_session"), (snap) => {
+          if (snap.exists()) {
+            const d = snap.data();
+            if (typeof d.isOrderOpen === "boolean") state.isOrderOpen = d.isOrderOpen;
+            if (d.activeRepoId) state.activeRepoId = d.activeRepoId;
+            if (Array.isArray(d.activeRepoIds) && d.activeRepoIds.length > 0) state.activeRepoIds = d.activeRepoIds;
+            if (d.adminPassword) state.adminPassword = d.adminPassword;
+            if (d.shopName) state.shopName = d.shopName;
+            if (d.category) state.category = d.category;
+            if (d.phone !== undefined) state.phone = d.phone;
+            if (d.cutoffTime) state.cutoffTime = d.cutoffTime;
+            if (d.note !== undefined) state.note = d.note;
+            if (d.mapsUrl) state.mapsUrl = d.mapsUrl;
+            if (d.menuJson) {
+              try {
+                state.menu = JSON.parse(d.menuJson);
+              } catch (e) {}
+            }
+            renderAll();
+          } else {
+            syncActiveConfigToCloud();
+          }
+        }, (err) => {
+          if (err && err.code === "permission-denied") {
+            isCloudReady = false;
+            const badge = document.getElementById("uiSyncBadge");
+            if (badge) {
+              badge.classList.remove("hidden");
+              badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span> 本機模式`;
+              badge.className = "hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-800";
+            }
+          } else {
+            console.error("active_session snapshot error:", err);
+          }
+        });
+
+        // 監聽餐廳資料庫
+        onSnapshot(getPublicDocRef("restaurants_db"), (snap) => {
+          if (snap.exists() && snap.data().reposJson) {
+            try {
+              const list = JSON.parse(snap.data().reposJson);
+              if (Array.isArray(list) && list.length > 0) {
+                state.restaurants = list;
+                renderAll();
+              }
+            } catch (e) {}
+          } else {
+            syncRestaurantsToCloud();
+          }
+        }, (err) => {
+          if (err && err.code === "permission-denied") {
+            isCloudReady = false;
+            const badge = document.getElementById("uiSyncBadge");
+            if (badge) {
+              badge.classList.remove("hidden");
+              badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span> 本機模式`;
+              badge.className = "hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-800";
+            }
+          } else {
+            console.error("restaurants_db snapshot error:", err);
+          }
+        });
+
+        // 監聽所有同事訂單（不使用複合查詢，於記憶體內排序）
+        onSnapshot(getOrdersCollectionRef(), (querySnap) => {
+          const list = [];
+          querySnap.forEach((docSnap) => {
+            const data = docSnap.data();
+            let parsedItems = [];
+            try {
+              parsedItems = typeof data.itemsJson === "string" ? JSON.parse(data.itemsJson) : (data.items || []);
+            } catch (e) {}
+            list.push({
+              id: docSnap.id,
+              colleagueName: data.colleagueName || "未具名同事",
+              items: parsedItems,
+              totalAmount: Number(data.totalAmount) || 0,
+              amountPaid: Number(data.amountPaid) || 0,
+              isPaid: Boolean(data.isPaid),
+              createdAt: Number(data.createdAt) || 0
+            });
+          });
+          list.sort((a, b) => b.createdAt - a.createdAt);
+          state.orders = list;
+          renderAll();
+        }, (err) => {
+          if (err && err.code === "permission-denied") {
+            isCloudReady = false;
+          } else {
+            console.error("orders snapshot error:", err);
+          }
+        });
+      } catch (err) {
+        console.error("Firebase init failed:", err);
+        isCloudReady = false;
+        const badge = document.getElementById("uiSyncBadge");
+        if (badge) {
+          badge.classList.remove("hidden");
+          badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span> 本機模式`;
+          badge.className = "hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-800";
+        }
+        renderAll();
+      }
+    }
+
+    // =========================================================================
+    // 5. 網址打包分享菜單 & 渲染輔助函式
+    // =========================================================================
+    function tryApplySharedUrlMenu() {
+      try {
+        const hash = window.location.hash || "";
+        if (!hash.startsWith("#menu=")) return;
+        const b64 = decodeURIComponent(hash.slice(6));
+        const jsonStr = decodeURIComponent(escape(atob(b64)));
+        const data = JSON.parse(jsonStr);
+        if (data && data.name && Array.isArray(data.menu)) {
+          const sharedRepo = {
+            id: data.id || `shared-${Date.now()}`,
+            name: data.name,
+            category: data.category || "分享開團",
+            phone: data.phone || "",
+            cutoffTime: data.cutoffTime || "10:45 結單",
+            note: data.note || "",
+            mapsUrl: data.mapsUrl || generateMapsUrl(data.name),
+            orderCount: 1,
+            menu: data.menu
+          };
+          const exists = state.restaurants.find((r) => r.name === sharedRepo.name);
+          if (!exists) state.restaurants.unshift(sharedRepo);
+          applyRestaurantToState(sharedRepo, true);
+          showToast(`已載入分享菜單：${sharedRepo.name}`);
+        }
+      } catch (e) {
+        console.warn("Failed to parse shared menu hash:", e);
+      }
+    }
+
+    function copyShareOrderLink() {
+      try {
+        const payload = {
+          id: state.activeRepoId,
+          name: state.shopName,
+          category: state.category,
+          phone: state.phone,
+          cutoffTime: state.cutoffTime,
+          note: state.note,
+          mapsUrl: state.mapsUrl,
+          menu: state.menu
+        };
+        const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+        const baseUrl = window.location.href.split("#")[0];
+        const shareUrl = `${baseUrl}#menu=${encodeURIComponent(b64)}`;
+
+        const ta = document.createElement("textarea");
+        ta.value = shareUrl;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast("已複製開團分享連結！貼給同事即可直接看到今日菜單");
+      } catch (err) {
+        showToast("複製連結失敗", "error");
+      }
+    }
+
+    function copyLineOrderSummary() {
+      if (state.orders.length === 0) {
+        showToast("目前還沒有任何訂單可以複製", "error");
+        return;
+      }
+      const grouped = {};
+      state.orders.forEach((ord) => {
+        (ord.items || []).forEach((it) => {
+          const shop = it.shopName || state.shopName;
+          if (!grouped[shop]) grouped[shop] = {};
+          const optText = (it.optionsSummary || []).join("、");
+          const noteText = it.note ? `備註:${it.note}` : "";
+          const detail = [optText, noteText].filter(Boolean).join(" / ");
+          const key = `${it.name}||${detail}`;
+          if (!grouped[shop][key]) {
+            grouped[shop][key] = { name: it.name, detail, qty: 0, price: Number(it.unitPrice) || 0 };
+          }
+          grouped[shop][key].qty += Number(it.quantity) || 1;
+        });
+      });
+
+      const lines = ["【辦公室今日訂餐彙總】"];
+      let grandTotal = 0;
+      Object.entries(grouped).forEach(([shop, itemsMap]) => {
+        lines.push(`\n■ ${shop}`);
+        let shopTotal = 0;
+        let shopQty = 0;
+        Object.values(itemsMap).forEach((entry) => {
+          const sub = entry.qty * entry.price;
+          shopTotal += sub;
+          shopQty += entry.qty;
+          lines.push(`- ${entry.name} x${entry.qty}${entry.detail ? `（${entry.detail}）` : ""} $${sub}`);
+        });
+        lines.push(`小計：${shopQty} 份 / $${shopTotal}`);
+        grandTotal += shopTotal;
+      });
+      lines.push(`\n總計：$${grandTotal}`);
+
+      const ta = document.createElement("textarea");
+      ta.value = lines.join("\n");
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      showToast("已複製 LINE 叫餐單！");
+    }
+
+    function applyRestaurantToState(repo, resetMultiList = false) {
+      state.activeRepoId = repo.id;
+      if (resetMultiList) {
+        state.activeRepoIds = [repo.id];
+      } else if (!state.activeRepoIds.includes(repo.id)) {
+        state.activeRepoIds.push(repo.id);
+      }
+      state.shopName = repo.name || "未命名餐廳";
+      state.category = repo.category || "精選餐點";
+      state.phone = repo.phone || "";
+      state.cutoffTime = repo.cutoffTime || "10:45 結單";
+      state.note = repo.note || "";
+      state.mapsUrl = repo.mapsUrl || generateMapsUrl(state.shopName);
+      state.menu = Array.isArray(repo.menu) ? repo.menu : [];
+      state.selectedCategoryFilter = "全部";
+      state.expandedDishId = null;
+    }
+
+    function renderNavigation() {
+      const views = {
+        order: document.getElementById("viewOrder"),
+        admin: document.getElementById("viewAdmin"),
+        database: document.getElementById("viewDatabase")
+      };
+      Object.entries(views).forEach(([key, el]) => {
+        if (!el) return;
+        el.classList.toggle("hidden", state.activeTab !== key);
+      });
+
+      document.querySelectorAll(".nav-tab-btn").forEach((btn) => {
+        const tab = btn.getAttribute("data-tab");
+        const active = tab === state.activeTab;
+        if (active) {
+          btn.className = "nav-tab-btn px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition bg-[#c93b32] text-[#f6f1e7] flex items-center gap-1";
+        } else {
+          btn.className = "nav-tab-btn px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition text-[#c93b32] hover:bg-[#c93b32]/10 flex items-center gap-1";
+        }
+      });
+
+      const badge = document.getElementById("uiBadgeOrderCount");
+      if (badge) badge.textContent = String(state.orders.length);
+    }
+
+    function renderHeader() {
+      const elName = document.getElementById("uiShopName");
+      const elCat = document.getElementById("uiCategoryBadge");
+      const elCut = document.getElementById("uiCutoffBadge");
+      const elPhone = document.getElementById("uiShopPhone");
+      const elNote = document.getElementById("uiShopNote");
+      const elMaps = document.getElementById("uiMapsLink");
+      const elClosed = document.getElementById("uiClosedBanner");
+
+      if (elName) elName.textContent = state.shopName;
+      if (elCat) elCat.textContent = state.category;
+      if (elCut) elCut.textContent = state.cutoffTime;
+      if (elPhone) elPhone.textContent = state.phone ? `電話：${state.phone}` : "";
+      if (elNote) elNote.textContent = state.note ? `｜ ${state.note}` : "";
+      if (elMaps) {
+        if (state.shopName && state.shopName !== "載入今日菜單中..." && state.shopName !== "尚未設定今日店家") {
+          elMaps.href = state.mapsUrl || generateMapsUrl(state.shopName);
+          elMaps.classList.remove("hidden");
+        } else {
+          elMaps.classList.add("hidden");
+        }
+      }
+      if (elClosed) elClosed.classList.toggle("hidden", state.isOrderOpen);
+
+      // 多餐廳聯開切換列
+      const multiBar = document.getElementById("uiMultiShopBar");
+      const multiPills = document.getElementById("uiMultiShopPills");
+      if (multiBar && multiPills) {
+        if (state.activeRepoIds.length > 1) {
+          multiBar.classList.remove("hidden");
+          multiPills.innerHTML = state.activeRepoIds.map((rid) => {
+            const repo = state.restaurants.find((r) => r.id === rid);
+            if (!repo) return "";
+            const isCurr = rid === state.activeRepoId;
+            return `<button type="button" data-switch-active-repo="${escapeHtml(rid)}"
+              class="px-3 py-1 rounded-full text-xs font-bold border transition ${
+                isCurr ? "bg-[#c93b32] text-[#f6f1e7] border-[#c93b32]" : "bg-[#fbf7ef] text-[#c93b32] border-[#c93b32]/40 hover:bg-[#c93b32]/10"
+              }">${escapeHtml(repo.name)}</button>`;
+          }).join("");
+        } else {
+          multiBar.classList.add("hidden");
+        }
+      }
+    }
+
+    function renderCategoryFilterBar() {
+      const bar = document.getElementById("uiCategoryFilterBar");
+      if (!bar) return;
+      const cats = ["全部", ...Array.from(new Set(state.menu.map((m) => m.category || "精選餐點")))];
+      bar.innerHTML = cats.map((c) => {
+        const active = state.selectedCategoryFilter === c;
+        return `<button type="button" data-filter-cat="${escapeHtml(c)}"
+          class="px-3 py-1 rounded-full text-xs font-bold transition ${
+            active ? "bg-[#c93b32] text-[#f6f1e7]" : "border border-[#c93b32]/35 text-[#c93b32] hover:bg-[#c93b32]/10"
+          }">${escapeHtml(c)}</button>`;
+      }).join("");
+    }
+
+    function openDishCustomization(dishId) {
+      if (state.expandedDishId === dishId) {
+        state.expandedDishId = null;
+        renderMenuGrid();
+        return;
+      }
+      const dish = state.menu.find((d) => d.id === dishId);
+      if (!dish) return;
+      state.expandedDishId = dishId;
+      const singles = {};
+      (dish.options || []).forEach((opt, idx) => {
+        if (!opt.allowMultiple && opt.required && Array.isArray(opt.choices) && opt.choices.length > 0) {
+          singles[idx] = 0;
+        }
+      });
+      state.draft = {
+        singleSelections: singles,
+        multiSelections: [],
+        note: "",
+        quantity: 1
+      };
+      renderMenuGrid();
+    }
+
+    function renderCustomizationDrawerHtml(dish) {
+      const opts = Array.isArray(dish.options) ? dish.options : [];
+      let extraPrice = 0;
+      const optsHtml = opts.map((opt, optIdx) => {
+        const isMulti = Boolean(opt.allowMultiple);
+        const choicesHtml = (opt.choices || []).map((ch, chIdx) => {
+          const isSelected = isMulti
+            ? (state.draft.multiSelections[optIdx] || []).includes(chIdx)
+            : state.draft.singleSelections[optIdx] === chIdx;
+          if (isSelected) extraPrice += Number(ch.price) || 0;
+          const priceLabel = Number(ch.price) > 0 ? ` +$${ch.price}` : "";
+          return `<button type="button" data-opt-idx="${optIdx}" data-choice-idx="${chIdx}" data-is-multi="${isMulti ? 1 : 0}"
+            class="opt-choice-btn px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+              isSelected
+                ? "bg-[#c93b32] text-[#f6f1e7] border-[#c93b32]"
+                : "bg-white text-[#3d2e28] border-[#c93b32]/35 hover:border-[#c93b32]"
+            }">${escapeHtml(ch.name)}${priceLabel}</button>`;
+        }).join("");
+
+        return `
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold text-[#c93b32]">
+              ${escapeHtml(opt.name)}
+              <span class="ml-1 text-[10px] font-normal text-[#8a7b70]">${isMulti ? "可複選" : (opt.required ? "必選" : "單選")}</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">${choicesHtml}</div>
+          </div>`;
+      }).join("");
+
+      const unitTotal = (Number(dish.price) || 0) + extraPrice;
+      const lineTotal = unitTotal * state.draft.quantity;
+
+      return `
+        <div class="custom-drawer-row p-4 sm:p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h4 class="font-poster font-black text-lg text-[#c93b32]">${escapeHtml(dish.name)}</h4>
+              ${dish.desc ? `<p class="text-xs text-[#8a7b70] mt-0.5">${escapeHtml(dish.desc)}</p>` : ""}
+            </div>
+            <button id="btnCloseDishDrawer" type="button" class="text-xs font-bold text-[#8a7b70] hover:text-[#c93b32] px-2 py-1">收合 ✕</button>
+          </div>
+          ${optsHtml ? `<div class="space-y-3">${optsHtml}</div>` : ""}
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-[#c93b32]/20 items-end">
+            <div class="sm:col-span-6">
+              <label class="block text-xs font-bold text-[#c93b32] mb-1">自由備註（選填）</label>
+              <input id="inputDraftNote" type="text" value="${escapeHtml(state.draft.note)}" placeholder="例如：不要胡椒、筷子一雙"
+                class="w-full px-3 py-2 rounded-xl border border-[#c93b32]/40 bg-white text-xs font-medium focus:outline-none focus:border-[#c93b32]" />
+            </div>
+            <div class="sm:col-span-3 flex items-center gap-2">
+              <button id="btnDraftQtyMinus" type="button" class="w-9 h-9 rounded-xl border border-[#c93b32]/40 bg-white font-bold text-[#c93b32]">−</button>
+              <span class="flex-1 text-center font-poster font-black text-base tabular-nums">${state.draft.quantity}</span>
+              <button id="btnDraftQtyPlus" type="button" class="w-9 h-9 rounded-xl border border-[#c93b32]/40 bg-white font-bold text-[#c93b32]">＋</button>
+            </div>
+            <div class="sm:col-span-3">
+              <button id="btnAddDraftToCart" type="button" ${!state.isOrderOpen ? "disabled" : ""}
+                class="w-full py-2.5 rounded-xl bg-[#c93b32] hover:bg-[#a62b23] disabled:opacity-40 disabled:cursor-not-allowed text-[#f6f1e7] font-poster font-black text-sm shadow transition tabular-nums">
+                ${state.isOrderOpen ? `加入點餐單 $${lineTotal}` : "已結單鎖定"}
+              </button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function addCurrentDraftToCart() {
+      if (!state.isOrderOpen) {
+        showToast("目前已經結單，無法新增餐點", "error");
+        return;
+      }
+      const dish = state.menu.find((d) => d.id === state.expandedDishId);
+      if (!dish) return;
+      let extraPrice = 0;
+      const optionsSummary = [];
+
+      (dish.options || []).forEach((opt, optIdx) => {
+        if (opt.allowMultiple) {
+          const picked = state.draft.multiSelections[optIdx] || [];
+          picked.forEach((chIdx) => {
+            const ch = opt.choices[chIdx];
+            if (ch) {
+              extraPrice += Number(ch.price) || 0;
+              optionsSummary.push(ch.name);
+            }
+          });
+        } else {
+          const chIdx = state.draft.singleSelections[optIdx];
+          if (chIdx !== undefined && opt.choices[chIdx]) {
+            const ch = opt.choices[chIdx];
+            extraPrice += Number(ch.price) || 0;
+            optionsSummary.push(ch.name);
+          }
+        }
+      });
+
+      state.personalCart.push({
+        dishId: dish.id,
+        shopName: state.shopName,
+        name: dish.name,
+        unitPrice: (Number(dish.price) || 0) + extraPrice,
+        quantity: state.draft.quantity,
+        optionsSummary,
+        note: (state.draft.note || "").trim()
+      });
+
+      state.expandedDishId = null;
+      renderMenuGrid();
+      renderCart();
+      showToast(`已加入「${dish.name}」`);
+    }
+
+    function renderMenuGrid() {
+      const grid = document.getElementById("uiMenuGrid");
+      if (!grid) return;
+      grid.classList.toggle("has-active-dish", Boolean(state.expandedDishId));
+      const items = state.selectedCategoryFilter === "全部"
+        ? state.menu
+        : state.menu.filter((m) => (m.category || "精選餐點") === state.selectedCategoryFilter);
+
+      if (items.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-12 text-center text-sm font-bold text-[#8a7b70]">${
+          state.shopName === "載入今日菜單中..."
+            ? "正在同步今日開團菜單，請稍候..."
+            : "尚未有菜單，請先從右上角「餐廳資料庫」新增餐廳或貼上分享連結"
+        }</div>`;
+        return;
+      }
+
+      const cols = window.innerWidth >= 768 ? 3 : 2;
+      const expandedIdx = items.findIndex((d) => d.id === state.expandedDishId);
+      const drawerInsertAfterIdx = expandedIdx >= 0
+        ? Math.min(items.length - 1, Math.floor(expandedIdx / cols) * cols + (cols - 1))
+        : -1;
+
+      const htmlParts = [];
+      items.forEach((dish, idx) => {
+        const isSel = dish.id === state.expandedDishId;
+        const stampsHtml = (dish.stamps || []).map((st) =>
+          `<span class="w-5 h-5 rounded-full border border-[#c93b32] text-[#c93b32] inline-flex items-center justify-center text-[10px] font-bold">${escapeHtml(st)}</span>`
+        ).join("");
+
+        htmlParts.push(`
+          <div data-dish-id="${escapeHtml(dish.id)}" class="menu-cell ${isSel ? "is-selected" : ""} p-3.5 sm:p-4 cursor-pointer flex flex-col justify-between min-h-[120px]">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="font-poster font-black text-sm sm:text-base text-[#c93b32] leading-snug">${escapeHtml(dish.name)}</h3>
+                <span class="font-poster font-black text-sm sm:text-base text-[#c93b32] tabular-nums shrink-0">$${dish.price}</span>
+              </div>
+              ${dish.desc ? `<p class="mt-1.5 text-[11px] sm:text-xs text-[#8a7b70] leading-relaxed line-clamp-2">${escapeHtml(dish.desc)}</p>` : ""}
+            </div>
+            <div class="mt-3 flex items-center justify-between gap-1">
+              <div class="flex items-center gap-1">${stampsHtml}</div>
+              <span class="text-[10px] font-bold text-[#c93b32]/70">${isSel ? "點選收合" : "點選客製"}</span>
+            </div>
+          </div>`);
+
+        if (idx === drawerInsertAfterIdx) {
+          htmlParts.push(renderCustomizationDrawerHtml(items[expandedIdx]));
+        }
+      });
+
+      grid.innerHTML = htmlParts.join("");
+      syncMenuCellRipples();
+    }
+
+    // =========================================================================
+    // 5.5 Canvas + 2D 波動方程式（Neumann 反射邊界）水波漣漪引擎
+    // =========================================================================
+    const rippleInstances = new Map();
+
+    class RippleSurface {
+      constructor(dishId) {
+        this.dishId = dishId;
+        this.canvas = document.createElement("canvas");
+        this.canvas.className = "ripple-canvas";
+        this.ctx = this.canvas.getContext("2d", { alpha: true });
+
+        this.simW = 0;
+        this.simH = 0;
+        this.prev = null;
+        this.curr = null;
+        this.next = null;
+        this.imgData = null;
+
+        this.rafId = null;
+        this.isRunning = false;
+        this.container = null;
+      }
+
+      attach(el) {
+        if (!el) return;
+        this.container = el;
+        const rect = el.getBoundingClientRect();
+        const w = Math.max(1, Math.round(rect.width));
+        const h = Math.max(1, Math.round(rect.height));
+
+        const scale = 0.7;
+        const targetW = Math.max(48, Math.round(w * scale));
+        const targetH = Math.max(36, Math.round(h * scale));
+
+        if (this.simW !== targetW || this.simH !== targetH || !this.curr) {
+          this.simW = targetW;
+          this.simH = targetH;
+          this.canvas.width = targetW;
+          this.canvas.height = targetH;
+          const size = targetW * targetH;
+          this.prev = new Float32Array(size);
+          this.curr = new Float32Array(size);
+          this.next = new Float32Array(size);
+          this.imgData = this.ctx.createImageData(targetW, targetH);
+        }
+
+        if (!el.contains(this.canvas)) {
+          el.prepend(this.canvas);
+        }
+      }
+
+      disturb(clientX, clientY) {
+        if (!this.container || !this.curr) return;
+        const rect = this.container.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+
+        const u = (clientX - rect.left) / rect.width;
+        const v = (clientY - rect.top) / rect.height;
+        const cx = Math.floor(u * this.simW);
+        const cy = Math.floor(v * this.simH);
+
+        const r = Math.max(3, Math.round(RIPPLE_CONFIG.dropRadius));
+        const rSq = r * r;
+        const strength = RIPPLE_CONFIG.dropStrength;
+
+        for (let dy = -r; dy <= r; dy++) {
+          const y = cy + dy;
+          if (y < 0 || y >= this.simH) continue;
+          for (let dx = -r; dx <= r; dx++) {
+            const x = cx + dx;
+            if (x < 0 || x >= this.simW) continue;
+            const dSq = dx * dx + dy * dy;
+            if (dSq <= rSq) {
+              const dist = Math.sqrt(dSq) / r;
+              const drop = Math.cos(dist * Math.PI * 0.5) * strength;
+              this.curr[y * this.simW + x] += drop;
+            }
+          }
+        }
+
+        this.start();
+      }
+
+      start() {
+        if (this.isRunning) return;
+        this.isRunning = true;
+        const tick = () => {
+          if (!this.isRunning) return;
+          const active = this.stepAndRender();
+          if (active) {
+            this.rafId = requestAnimationFrame(tick);
+          } else {
+            this.stopAndClear();
+          }
+        };
+        this.rafId = requestAnimationFrame(tick);
+      }
+
+      stopAndClear() {
+        this.isRunning = false;
+        if (this.rafId) {
+          cancelAnimationFrame(this.rafId);
+          this.rafId = null;
+        }
+        if (this.ctx && this.simW > 0 && this.simH > 0) {
+          this.ctx.clearRect(0, 0, this.simW, this.simH);
+        }
+      }
+
+      stepAndRender() {
+        const w = this.simW;
+        const h = this.simH;
+        const prev = this.prev;
+        const curr = this.curr;
+        const next = this.next;
+        const c2 = RIPPLE_CONFIG.waveSpeed * RIPPLE_CONFIG.waveSpeed;
+        const damp = RIPPLE_CONFIG.damping;
+
+        let maxEnergy = 0;
+
+        for (let y = 0; y < h; y++) {
+          const yUp = y === 0 ? 1 : y - 1;
+          const yDn = y === h - 1 ? h - 2 : y + 1;
+          const row = y * w;
+          const rowUp = yUp * w;
+          const rowDn = yDn * w;
+
+          for (let x = 0; x < w; x++) {
+            const xL = x === 0 ? 1 : x - 1;
+            const xR = x === w - 1 ? w - 2 : x + 1;
+            const idx = row + x;
+
+            const laplacian =
+              curr[row + xL] +
+              curr[row + xR] +
+              curr[rowUp + x] +
+              curr[rowDn + x] -
+              4 * curr[idx];
+
+            const val = (2 * curr[idx] - prev[idx] + c2 * laplacian) * damp;
+            next[idx] = val;
+
+            const absVal = val < 0 ? -val : val;
+            if (absVal > maxEnergy) maxEnergy = absVal;
+          }
+        }
+
+        this.prev = curr;
+        this.curr = next;
+        this.next = prev;
+
+        const data = this.imgData.data;
+        const field = this.curr;
+        const bright = RIPPLE_CONFIG.brightness;
+
+        for (let y = 0; y < h; y++) {
+          const yUp = y === 0 ? 0 : y - 1;
+          const yDn = y === h - 1 ? h - 1 : y + 1;
+          const row = y * w;
+          const rowUp = yUp * w;
+          const rowDn = yDn * w;
+
+          for (let x = 0; x < w; x++) {
+            const xL = x === 0 ? 0 : x - 1;
+            const xR = x === w - 1 ? w - 1 : x + 1;
+            const idx = row + x;
+            const pIdx = idx * 4;
+
+            const dx = field[row + xR] - field[row + xL];
+            const dy = field[rowDn + x] - field[rowUp + x];
+
+            const light = (-dx * 0.65 - dy * 0.75) * 2.4 * bright;
+            const slope = Math.sqrt(dx * dx + dy * dy);
+
+            if (slope < 0.0025) {
+              data[pIdx + 3] = 0;
+              continue;
+            }
+
+            if (light >= 0) {
+              data[pIdx] = 255;
+              data[pIdx + 1] = 252;
+              data[pIdx + 2] = 248;
+              data[pIdx + 3] = Math.min(185, Math.round(light * 210));
+            } else {
+              data[pIdx] = 148;
+              data[pIdx + 1] = 122;
+              data[pIdx + 2] = 110;
+              data[pIdx + 3] = Math.min(95, Math.round(-light * 135));
+            }
+          }
+        }
+
+        this.ctx.putImageData(this.imgData, 0, 0);
+        return maxEnergy > 0.002;
+      }
+    }
+
+    function syncMenuCellRipples() {
+      const cells = document.querySelectorAll("#uiMenuGrid .menu-cell[data-dish-id]");
+      cells.forEach((cell) => {
+        const dishId = cell.getAttribute("data-dish-id");
+        if (!dishId) return;
+        let inst = rippleInstances.get(dishId);
+        if (!inst) {
+          inst = new RippleSurface(dishId);
+          rippleInstances.set(dishId, inst);
+        }
+        inst.attach(cell);
+      });
+    }
+
+    function triggerCellRipple(cell, clientX, clientY) {
+      if (!cell) return;
+      const dishId = cell.getAttribute("data-dish-id");
+      if (!dishId) return;
+      let inst = rippleInstances.get(dishId);
+      if (!inst) {
+        inst = new RippleSurface(dishId);
+        rippleInstances.set(dishId, inst);
+      }
+      inst.attach(cell);
+      inst.disturb(clientX, clientY);
+    }
+
+    function renderCart() {
+      const totalQty = state.personalCart.reduce((sum, it) => sum + (Number(it.quantity) || 1), 0);
+      const totalAmount = state.personalCart.reduce((sum, it) => sum + (Number(it.unitPrice) || 0) * (Number(it.quantity) || 1), 0);
+
+      const dBadge = document.getElementById("uiDesktopCartBadge");
+      const dTotal = document.getElementById("uiDesktopCartTotal");
+      const mSum = document.getElementById("uiMobileCartSummary");
+      const mTotal = document.getElementById("uiMobileCartTotal");
+
+      if (dBadge) dBadge.textContent = `${totalQty} 份`;
+      if (dTotal) dTotal.textContent = `$${totalAmount}`;
+      if (mSum) mSum.textContent = `${totalQty} 份 · $${totalAmount}`;
+      if (mTotal) mTotal.textContent = `$${totalAmount}`;
+
+      const listHtml = state.personalCart.length === 0
+        ? `<div class="py-10 text-center text-xs text-[#8a7b70]">點餐單是空的，點擊左側菜單加入餐點！</div>`
+        : state.personalCart.map((it, idx) => {
+            const sub = (Number(it.unitPrice) || 0) * (Number(it.quantity) || 1);
+            const detail = [...(it.optionsSummary || []), it.note ? `備註:${it.note}` : ""].filter(Boolean).join(" / ");
+            return `
+              <div class="p-3 rounded-xl bg-white border border-[#c93b32]/25 space-y-1.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-black text-[#c93b32]">${escapeHtml(it.name)}</div>
+                    ${it.shopName && state.activeRepoIds.length > 1 ? `<div class="text-[10px] text-[#8a7b70]">${escapeHtml(it.shopName)}</div>` : ""}
+                    ${detail ? `<div class="text-[11px] text-[#8a7b70] mt-0.5">${escapeHtml(detail)}</div>` : ""}
+                  </div>
+                  <button type="button" data-remove-cart-idx="${idx}" class="text-xs text-[#8a7b70] hover:text-[#c93b32]">✕</button>
+                </div>
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <button type="button" data-cart-idx="${idx}" data-cart-qty-delta="-1" class="w-6 h-6 rounded-lg border border-[#c93b32]/30 text-xs font-bold text-[#c93b32]">−</button>
+                    <span class="text-xs font-bold tabular-nums">${it.quantity}</span>
+                    <button type="button" data-cart-idx="${idx}" data-cart-qty-delta="1" class="w-6 h-6 rounded-lg border border-[#c93b32]/30 text-xs font-bold text-[#c93b32]">＋</button>
+                  </div>
+                  <span class="text-xs font-black text-[#c93b32] tabular-nums">$${sub}</span>
+                </div>
+              </div>`;
+          }).join("");
+
+      const dList = document.getElementById("uiDesktopCartList");
+      const mList = document.getElementById("uiMobileCartList");
+      if (dList) dList.innerHTML = listHtml;
+      if (mList) mList.innerHTML = listHtml;
+
+      const btnD = document.getElementById("btnSubmitOrderDesktop");
+      const btnM = document.getElementById("btnSubmitOrderMobile");
+      const disabled = !state.isOrderOpen || state.personalCart.length === 0;
+      if (btnD) btnD.disabled = disabled;
+      if (btnM) btnM.disabled = disabled;
+
+      const dOrdCount = document.getElementById("uiDesktopOrderedCount");
+      const mOrdCount = document.getElementById("uiMobileOrderedCount");
+      const dOrdList = document.getElementById("uiDesktopOrderedList");
+      const mOrdList = document.getElementById("uiMobileOrderedList");
+      if (dOrdCount) dOrdCount.textContent = `${state.orders.length} 筆`;
+      if (mOrdCount) mOrdCount.textContent = `${state.orders.length} 筆`;
+
+      const orderedHtml = state.orders.length === 0
+        ? `<div class="py-2 text-center text-[11px] text-[#8a7b70]">目前尚無同事送單</div>`
+        : state.orders.map((ord) => {
+            const summary = (ord.items || []).map((it) => `${escapeHtml(it.name)} x${it.quantity}`).join("、");
+            return `
+              <div class="flex items-start justify-between gap-2 pb-1.5 border-b border-[#c93b32]/15 last:border-0 last:pb-0">
+                <div class="min-w-0">
+                  <span class="font-bold text-[#c93b32]">${escapeHtml(ord.colleagueName)}</span>
+                  <div class="text-[11px] text-[#8a7b70] truncate" title="${escapeHtml(summary)}">${summary}</div>
+                </div>
+                <span class="text-[11px] font-bold text-[#3d2e28] tabular-nums shrink-0">$${ord.totalAmount}</span>
+              </div>`;
+          }).join("");
+
+      if (dOrdList) dOrdList.innerHTML = orderedHtml;
+      if (mOrdList) mOrdList.innerHTML = orderedHtml;
+    }
+
+    function loadSavedColleagueName() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_COLLEAGUE_NAME) || "";
+        const dInput = document.getElementById("inputColleagueNameDesktop");
+        const mInput = document.getElementById("inputColleagueNameMobile");
+        if (dInput && saved) dInput.value = saved;
+        if (mInput && saved) mInput.value = saved;
+      } catch (e) {}
+    }
+
+    function saveColleagueName(name) {
+      try {
+        const trimmed = (name || "").trim();
+        if (trimmed) {
+          localStorage.setItem(STORAGE_KEY_COLLEAGUE_NAME, trimmed);
+        }
+        const dInput = document.getElementById("inputColleagueNameDesktop");
+        const mInput = document.getElementById("inputColleagueNameMobile");
+        if (dInput && dInput.value !== name) dInput.value = name;
+        if (mInput && mInput.value !== name) mInput.value = name;
+      } catch (e) {}
+    }
+
+    async function handleSubmitPersonalOrder(nameInputId) {
+      if (!state.isOrderOpen) {
+        showToast("目前已經結單，無法送出訂單", "error");
+        return;
+      }
+      if (state.personalCart.length === 0) {
+        showToast("請先將餐點加入點餐單", "error");
+        return;
+      }
+      const nameEl = document.getElementById(nameInputId);
+      const colleagueName = (nameEl?.value || "").trim();
+      if (!colleagueName) {
+        showToast("請填寫你的姓名或部門", "error");
+        nameEl?.focus();
+        return;
+      }
+
+      saveColleagueName(colleagueName);
+
+      const totalAmount = state.personalCart.reduce((sum, it) => sum + (Number(it.unitPrice) || 0) * (Number(it.quantity) || 1), 0);
+      const newOrder = {
+        id: `local-${Date.now()}`,
+        colleagueName,
+        items: JSON.parse(JSON.stringify(state.personalCart)),
+        totalAmount,
+        amountPaid: 0,
+        isPaid: false,
+        createdAt: Date.now()
+      };
+
+      state.orders.unshift(newOrder);
+      state.personalCart = [];
+      document.getElementById("mobileCartDrawer")?.classList.add("translate-x-full");
+      document.getElementById("mobileCartBackdrop")?.classList.add("hidden");
+      renderAll();
+
+      if (isCloudReady && currentUser) {
+        try {
+          const ref = await addDoc(getOrdersCollectionRef(), {
+            colleagueName: newOrder.colleagueName,
+            itemsJson: JSON.stringify(newOrder.items),
+            totalAmount: newOrder.totalAmount,
+            amountPaid: 0,
+            isPaid: false,
+            createdAt: newOrder.createdAt
+          });
+          newOrder.id = ref.id;
+        } catch (err) {
+          console.error("Add order failed:", err);
+        }
+      }
+      showToast(`已成功送出 ${colleagueName} 的訂單！`);
+    }
+
+    async function updateOrderPayment(orderId, paidVal) {
+      const ord = state.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      const numPaid = Math.max(0, Number(paidVal) || 0);
+      ord.amountPaid = numPaid;
+      ord.isPaid = numPaid >= ord.totalAmount;
+      renderAdminPanel();
+
+      if (isCloudReady && currentUser && !orderId.startsWith("local-")) {
+        try {
+          await updateDoc(doc(db, "artifacts", appId, "public", "data", "bento_orders", orderId), {
+            amountPaid: ord.amountPaid,
+            isPaid: ord.isPaid
+          });
+        } catch (err) {
+          console.error("Update payment failed:", err);
+        }
+      }
+    }
+
+    function renderAdminPanel() {
+      const statusCtrl = document.getElementById("uiOrderStatusControl");
+      if (statusCtrl) {
+        statusCtrl.innerHTML = `
+          <button id="btnToggleOrderOpen" type="button"
+            class="px-3.5 py-1.5 rounded-xl text-xs font-black transition shadow-xs ${
+              state.isOrderOpen
+                ? "bg-emerald-700 hover:bg-emerald-800 text-white"
+                : "bg-[#c93b32] hover:bg-[#a62b23] text-[#f6f1e7]"
+            }">
+            ${state.isOrderOpen ? "● 開放點餐中（點此立即結單）" : "■ 已結單（點此重新開放）"}
+          </button>`;
+      }
+
+      let totalQty = 0;
+      let totalAmount = 0;
+      let paidReceived = 0;
+      let changeDue = 0;
+      const grouped = {};
+
+      state.orders.forEach((ord) => {
+        totalAmount += Number(ord.totalAmount) || 0;
+        const paid = Number(ord.amountPaid) || 0;
+        paidReceived += Math.min(paid, ord.totalAmount);
+        if (paid > ord.totalAmount) changeDue += (paid - ord.totalAmount);
+
+        (ord.items || []).forEach((it) => {
+          totalQty += Number(it.quantity) || 1;
+          const shop = it.shopName || state.shopName;
+          if (!grouped[shop]) grouped[shop] = {};
+          const detail = [...(it.optionsSummary || []), it.note ? `備註:${it.note}` : ""].filter(Boolean).join(" / ");
+          const key = `${it.name}||${detail}`;
+          if (!grouped[shop][key]) {
+            grouped[shop][key] = { name: it.name, detail, qty: 0, subtotal: 0 };
+          }
+          grouped[shop][key].qty += Number(it.quantity) || 1;
+          grouped[shop][key].subtotal += (Number(it.unitPrice) || 0) * (Number(it.quantity) || 1);
+        });
+      });
+
+      const elQty = document.getElementById("uiStatTotalQty");
+      const elAmt = document.getElementById("uiStatTotalAmount");
+      const elPaid = document.getElementById("uiStatPaidReceived");
+      const elChg = document.getElementById("uiStatChangeDue");
+      if (elQty) elQty.textContent = String(totalQty);
+      if (elAmt) elAmt.textContent = `$${totalAmount}`;
+      if (elPaid) elPaid.textContent = `$${paidReceived}`;
+      if (elChg) elChg.textContent = `$${changeDue}`;
+
+      const aggEl = document.getElementById("uiAggregatedItemsList");
+      if (aggEl) {
+        const shops = Object.keys(grouped);
+        if (shops.length === 0) {
+          aggEl.innerHTML = `<div class="py-12 text-center text-xs text-[#8a7b70]">目前尚未收到任何訂單</div>`;
+        } else {
+          aggEl.innerHTML = shops.map((shop) => {
+            const rows = Object.values(grouped[shop]).map((r) => `
+              <div class="flex items-start justify-between gap-2 py-2 border-b border-[#c93b32]/15 last:border-0 text-xs">
+                <div>
+                  <span class="font-bold text-[#3d2e28]">${escapeHtml(r.name)}</span>
+                  ${r.detail ? `<div class="text-[11px] text-[#8a7b70]">${escapeHtml(r.detail)}</div>` : ""}
+                </div>
+                <div class="text-right shrink-0 tabular-nums">
+                  <span class="font-black text-[#c93b32]">x${r.qty}</span>
+                  <div class="text-[11px] text-[#8a7b70]">$${r.subtotal}</div>
+                </div>
+              </div>`).join("");
+            return `
+              <div class="p-3 rounded-xl bg-white border border-[#c93b32]/30">
+                <div class="font-poster font-black text-sm text-[#c93b32] mb-1.5">${escapeHtml(shop)}</div>
+                ${rows}
+              </div>`;
+          }).join("");
+        }
+      }
+
+      const listEl = document.getElementById("uiColleagueOrdersList");
+      if (listEl) {
+        const filtered = state.unpaidFilterOnly ? state.orders.filter((o) => (Number(o.amountPaid) || 0) < o.totalAmount) : state.orders;
+        if (filtered.length === 0) {
+          listEl.innerHTML = `<div class="py-12 text-center text-xs text-[#8a7b70]">${state.unpaidFilterOnly ? "太棒了！所有同事皆已收齊款項" : "目前尚未收到任何訂單"}</div>`;
+        } else {
+          listEl.innerHTML = filtered.map((ord) => {
+            const paid = Number(ord.amountPaid) || 0;
+            const diff = paid - ord.totalAmount;
+            let statusHtml = "";
+            if (paid === 0) {
+              statusHtml = `<span class="px-2 py-0.5 rounded-full bg-[#c93b32]/10 text-[#c93b32] text-[11px] font-bold">尚欠 $${ord.totalAmount}</span>`;
+            } else if (diff < 0) {
+              statusHtml = `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 text-[11px] font-bold">尚欠 $${Math.abs(diff)}</span>`;
+            } else if (diff === 0) {
+              statusHtml = `<span class="px-2 py-0.5 rounded-full bg-emerald-600/15 text-emerald-800 text-[11px] font-bold">已收齊剛好</span>`;
+            } else {
+              statusHtml = `<span class="px-2 py-0.5 rounded-full bg-blue-600/15 text-blue-800 text-[11px] font-bold">應找零 $${diff}</span>`;
+            }
+
+            const itemsHtml = (ord.items || []).map((it) => {
+              const detail = [...(it.optionsSummary || []), it.note ? `備註:${it.note}` : ""].filter(Boolean).join(" / ");
+              return `<div class="text-xs text-[#3d2e28]">• ${escapeHtml(it.name)} x${it.quantity}${detail ? ` <span class="text-[#8a7b70]">(${escapeHtml(detail)})</span>` : ""}</div>`;
+            }).join("");
+
+            return `
+              <div class="p-3.5 rounded-xl bg-white border border-[#c93b32]/30 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-poster font-black text-sm text-[#c93b32]">${escapeHtml(ord.colleagueName)}</span>
+                      ${statusHtml}
+                    </div>
+                    <div class="mt-1 space-y-0.5">${itemsHtml}</div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-poster font-black text-base text-[#c93b32] tabular-nums">$${ord.totalAmount}</div>
+                    <button type="button" data-delete-order-id="${escapeHtml(ord.id)}" class="text-[11px] text-[#8a7b70] hover:text-[#c93b32]">刪除</button>
+                  </div>
+                </div>
+                <div class="pt-2 border-t border-[#c93b32]/15 flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] font-bold text-[#8a7b70]">實付</span>
+                    <input type="number" min="0" data-paid-input-id="${escapeHtml(ord.id)}" value="${paid}"
+                      class="w-20 px-2 py-1 rounded-lg border border-[#c93b32]/40 text-xs font-bold text-right tabular-nums" />
+                  </div>
+                  <div class="flex flex-wrap gap-1">
+                    <button type="button" data-quick-pay-id="${escapeHtml(ord.id)}" data-quick-pay-val="${ord.totalAmount}" class="px-2 py-1 rounded-lg bg-emerald-700/10 text-emerald-800 text-[11px] font-bold">剛好</button>
+                    ${[100, 200, 500, 1000].map((v) =>
+                      `<button type="button" data-quick-pay-id="${escapeHtml(ord.id)}" data-quick-pay-val="${v}" class="px-2 py-1 rounded-lg border border-[#c93b32]/30 text-[#3d2e28] text-[11px] font-bold tabular-nums">${v}</button>`
+                    ).join("")}
+                  </div>
+                </div>
+              </div>`;
+          }).join("");
+        }
+      }
+    }
+
+    function renderDatabase() {
+      const grid = document.getElementById("uiRepoCardsGrid");
+      if (!grid) return;
+      grid.innerHTML = state.restaurants.map((repo) => {
+        const isActive = state.activeRepoIds.includes(repo.id);
+        return `
+          <div class="p-4 rounded-2xl bg-[#fbf7ef] border-2 ${isActive ? "border-[#c93b32]" : "border-[#c93b32]/35"} flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="inline-block px-2 py-0.5 rounded-full border border-[#c93b32]/40 text-[#c93b32] text-[10px] font-bold mb-1">${escapeHtml(repo.category || "精選餐點")}</span>
+                  <h3 class="font-poster font-black text-base text-[#c93b32]">${escapeHtml(repo.name)}</h3>
+                </div>
+                <span class="text-[11px] font-bold text-[#8a7b70] shrink-0">已開團 ${repo.orderCount || 0} 次</span>
+              </div>
+              <div class="mt-2 text-xs text-[#8a7b70] space-y-0.5">
+                ${repo.phone ? `<div>電話：${escapeHtml(repo.phone)}</div>` : ""}
+                <div>餐點數：${(repo.menu || []).length} 道</div>
+              </div>
+            </div>
+            <div class="pt-3 border-t border-[#c93b32]/20 flex flex-wrap gap-1.5">
+              <button type="button" data-activate-repo-id="${escapeHtml(repo.id)}" class="flex-1 py-1.5 px-2.5 rounded-xl bg-[#c93b32] text-[#f6f1e7] text-xs font-bold">設為今日開團</button>
+              <button type="button" data-toggle-multi-repo-id="${escapeHtml(repo.id)}" class="py-1.5 px-2.5 rounded-xl border border-[#c93b32] text-[#c93b32] text-xs font-bold">${isActive ? "取消聯開" : "+ 聯開"}</button>
+              <button type="button" data-edit-repo-id="${escapeHtml(repo.id)}" class="py-1.5 px-2.5 rounded-xl border border-[#c93b32]/30 text-[#3d2e28] text-xs font-bold">編輯</button>
+              <button type="button" data-delete-repo-id="${escapeHtml(repo.id)}" class="py-1.5 px-2 rounded-xl text-[#8a7b70] hover:text-[#c93b32] text-xs font-bold">刪</button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    function renderAll() {
+      renderNavigation();
+      renderHeader();
+      renderCategoryFilterBar();
+      renderMenuGrid();
+      renderCart();
+      renderAdminPanel();
+      renderDatabase();
+    }
+
+    // =========================================================================
+    // 6. 全域事件綁定
+    // =========================================================================
+    function bindAllEvents() {
+      document.querySelectorAll(".nav-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const targetTab = btn.getAttribute("data-tab");
+          if ((targetTab === "admin" || targetTab === "database") && !state.isAdminUnlocked) {
+            state.pendingAdminTab = targetTab;
+            const pwdInput = document.getElementById("inputAdminPassword");
+            if (pwdInput) pwdInput.value = "";
+            document.getElementById("uiPasswordError")?.classList.add("hidden");
+            document.getElementById("modalPassword")?.classList.remove("hidden");
+            setTimeout(() => pwdInput?.focus(), 50);
+            return;
+          }
+          state.activeTab = targetTab;
+          renderAll();
+        });
+      });
+
+      const submitPasswordCheck = () => {
+        const val = (document.getElementById("inputAdminPassword")?.value || "").trim();
+        if (val === state.adminPassword) {
+          state.isAdminUnlocked = true;
+          document.getElementById("modalPassword")?.classList.add("hidden");
+          if (state.pendingAdminTab) {
+            state.activeTab = state.pendingAdminTab;
+            state.pendingAdminTab = null;
+          }
+          renderAll();
+        } else {
+          document.getElementById("uiPasswordError")?.classList.remove("hidden");
+        }
+      };
+
+      document.getElementById("btnSubmitPassword")?.addEventListener("click", submitPasswordCheck);
+      document.getElementById("inputAdminPassword")?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") submitPasswordCheck();
+      });
+      document.getElementById("btnCancelPassword")?.addEventListener("click", () => {
+        document.getElementById("modalPassword")?.classList.add("hidden");
+        state.pendingAdminTab = null;
+      });
+
+      document.getElementById("btnLockAdmin")?.addEventListener("click", () => {
+        state.isAdminUnlocked = false;
+        state.activeTab = "order";
+        renderNavigation();
+        showToast("已鎖定管理頁面");
+      });
+
+      document.getElementById("btnChangePassword")?.addEventListener("click", () => {
+        document.getElementById("modalChangePwd")?.classList.remove("hidden");
+      });
+      document.getElementById("btnCancelChangePwd")?.addEventListener("click", () => {
+        document.getElementById("modalChangePwd")?.classList.add("hidden");
+      });
+      document.getElementById("btnSaveChangePwd")?.addEventListener("click", async () => {
+        const newPwd = (document.getElementById("inputNewAdminPassword")?.value || "").trim();
+        if (newPwd.length < 4) {
+          showToast("新密碼請至少輸入 4 個字元", "error");
+          return;
+        }
+        state.adminPassword = newPwd;
+        document.getElementById("modalChangePwd")?.classList.add("hidden");
+        await syncActiveConfigToCloud();
+        showToast("管理密碼已更新");
+      });
+
+      document.getElementById("uiMultiShopPills")?.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-switch-active-repo]");
+        if (!btn) return;
+        const repoId = btn.getAttribute("data-switch-active-repo");
+        const repo = state.restaurants.find((r) => r.id === repoId);
+        if (repo) {
+          applyRestaurantToState(repo, false);
+          renderAll();
+        }
+      });
+
+      document.getElementById("uiCategoryFilterBar")?.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-filter-cat]");
+        if (!btn) return;
+        state.selectedCategoryFilter = btn.getAttribute("data-filter-cat");
+        state.expandedDishId = null;
+        renderCategoryFilterBar();
+        renderMenuGrid();
+      });
+
+      document.getElementById("uiMenuGrid")?.addEventListener("click", (e) => {
+        if (e.target.closest("#btnCloseDishDrawer")) {
+          state.expandedDishId = null;
+          renderMenuGrid();
+          return;
+        }
+
+        const optBtn = e.target.closest(".opt-choice-btn");
+        if (optBtn) {
+          const optIdx = Number(optBtn.getAttribute("data-opt-idx"));
+          const choiceIdx = Number(optBtn.getAttribute("data-choice-idx"));
+          const isMulti = optBtn.getAttribute("data-is-multi") === "1";
+
+          if (isMulti) {
+            const arr = state.draft.multiSelections[optIdx] || [];
+            const pos = arr.indexOf(choiceIdx);
+            if (pos >= 0) arr.splice(pos, 1);
+            else arr.push(choiceIdx);
+            state.draft.multiSelections[optIdx] = arr;
+          } else {
+            state.draft.singleSelections[optIdx] = choiceIdx;
+          }
+          renderMenuGrid();
+          return;
+        }
+
+        if (e.target.closest("#btnDraftQtyMinus")) {
+          if (state.draft.quantity > 1) {
+            state.draft.quantity -= 1;
+            renderMenuGrid();
+          }
+          return;
+        }
+
+        if (e.target.closest("#btnDraftQtyPlus")) {
+          state.draft.quantity += 1;
+          renderMenuGrid();
+          return;
+        }
+
+        if (e.target.closest("#btnAddDraftToCart")) {
+          addCurrentDraftToCart();
+          return;
+        }
+
+        const cell = e.target.closest(".menu-cell");
+        if (cell) {
+          const dishId = cell.getAttribute("data-dish-id");
+          const clickX = e.clientX;
+          const clickY = e.clientY;
+          openDishCustomization(dishId);
+          const refreshedCell = document.querySelector(`#uiMenuGrid .menu-cell[data-dish-id="${CSS.escape(dishId)}"]`);
+          if (refreshedCell) {
+            triggerCellRipple(refreshedCell, clickX, clickY);
+          }
+        }
+      });
+
+      document.getElementById("uiMenuGrid")?.addEventListener("input", (e) => {
+        if (e.target.id === "inputDraftNote") {
+          state.draft.note = e.target.value;
+        }
+      });
+
+      const handleCartContainerClick = (e) => {
+        const rmBtn = e.target.closest("[data-remove-cart-idx]");
+        if (rmBtn) {
+          const idx = Number(rmBtn.getAttribute("data-remove-cart-idx"));
+          state.personalCart.splice(idx, 1);
+          renderCart();
+          return;
+        }
+        const qtyBtn = e.target.closest("[data-cart-qty-delta]");
+        if (qtyBtn) {
+          const idx = Number(qtyBtn.getAttribute("data-cart-idx"));
+          const delta = Number(qtyBtn.getAttribute("data-cart-qty-delta"));
+          const item = state.personalCart[idx];
+          if (item) {
+            item.quantity += delta;
+            if (item.quantity <= 0) state.personalCart.splice(idx, 1);
+            renderCart();
+          }
+        }
+      };
+
+      document.getElementById("uiDesktopCartList")?.addEventListener("click", handleCartContainerClick);
+      document.getElementById("uiMobileCartList")?.addEventListener("click", handleCartContainerClick);
+
+      document.getElementById("btnSubmitOrderDesktop")?.addEventListener("click", () => {
+        handleSubmitPersonalOrder("inputColleagueNameDesktop");
+      });
+      document.getElementById("btnSubmitOrderMobile")?.addEventListener("click", () => {
+        handleSubmitPersonalOrder("inputColleagueNameMobile");
+      });
+
+      document.getElementById("inputColleagueNameDesktop")?.addEventListener("input", (e) => {
+        saveColleagueName(e.target.value);
+      });
+      document.getElementById("inputColleagueNameMobile")?.addEventListener("input", (e) => {
+        saveColleagueName(e.target.value);
+      });
+      document.getElementById("btnOpenMobileCart")?.addEventListener("click", () => {
+        document.getElementById("mobileCartDrawer")?.classList.remove("translate-x-full");
+        document.getElementById("mobileCartBackdrop")?.classList.remove("hidden");
+      });
+      const closeMobileDrawer = () => {
+        document.getElementById("mobileCartDrawer")?.classList.add("translate-x-full");
+        document.getElementById("mobileCartBackdrop")?.classList.add("hidden");
+      };
+      document.getElementById("btnCloseMobileCart")?.addEventListener("click", closeMobileDrawer);
+      document.getElementById("mobileCartBackdrop")?.addEventListener("click", closeMobileDrawer);
+
+      document.getElementById("uiOrderStatusControl")?.addEventListener("click", async (e) => {
+        if (e.target.closest("#btnToggleOrderOpen")) {
+          state.isOrderOpen = !state.isOrderOpen;
+          renderAll();
+          await syncActiveConfigToCloud();
+          showToast(state.isOrderOpen ? "已重新開放點餐！" : "已手動結單，停止同事點餐！");
+        }
+      });
+
+      document.getElementById("btnCopyLineSummary")?.addEventListener("click", copyLineOrderSummary);
+      document.getElementById("btnCopyShareLink")?.addEventListener("click", copyShareOrderLink);
+      document.getElementById("btnFilterAllColleagues")?.addEventListener("click", () => {
+        state.unpaidFilterOnly = false;
+        document.getElementById("btnFilterAllColleagues").className = "px-2.5 py-1 rounded-lg bg-[#c93b32] text-[#f6f1e7] text-xs font-bold";
+        document.getElementById("btnFilterUnpaidOnly").className = "px-2.5 py-1 rounded-lg border border-[#c93b32]/40 text-[#c93b32] text-xs font-bold";
+        renderAdminPanel();
+      });
+
+      document.getElementById("btnFilterUnpaidOnly")?.addEventListener("click", () => {
+        state.unpaidFilterOnly = true;
+        document.getElementById("btnFilterUnpaidOnly").className = "px-2.5 py-1 rounded-lg bg-[#c93b32] text-[#f6f1e7] text-xs font-bold";
+        document.getElementById("btnFilterAllColleagues").className = "px-2.5 py-1 rounded-lg border border-[#c93b32]/40 text-[#c93b32] text-xs font-bold";
+        renderAdminPanel();
+      });
+
+      document.getElementById("uiColleagueOrdersList")?.addEventListener("click", async (e) => {
+        const payBtn = e.target.closest("[data-quick-pay-id]");
+        if (payBtn) {
+          const orderId = payBtn.getAttribute("data-quick-pay-id");
+          const val = Number(payBtn.getAttribute("data-quick-pay-val"));
+          await updateOrderPayment(orderId, val);
+          return;
+        }
+
+        const delBtn = e.target.closest("[data-delete-order-id]");
+        if (delBtn) {
+          const orderId = delBtn.getAttribute("data-delete-order-id");
+          state.orders = state.orders.filter((o) => o.id !== orderId);
+          renderAll();
+          if (isCloudReady && currentUser && !orderId.startsWith("local-")) {
+            await deleteDoc(doc(db, "artifacts", appId, "public", "data", "bento_orders", orderId));
+          }
+          showToast("已刪除此筆訂單");
+        }
+      });
+
+      document.getElementById("uiColleagueOrdersList")?.addEventListener("change", async (e) => {
+        const inp = e.target.closest("[data-paid-input-id]");
+        if (inp) {
+          const orderId = inp.getAttribute("data-paid-input-id");
+          await updateOrderPayment(orderId, inp.value);
+        }
+      });
+
+      let clearConfirmTimer = null;
+      document.getElementById("btnClearAllOrders")?.addEventListener("click", async (e) => {
+        const btn = e.currentTarget;
+        if (!btn.dataset.armed) {
+          btn.dataset.armed = "1";
+          btn.textContent = "再按一次確認清空！";
+          clearConfirmTimer = setTimeout(() => {
+            delete btn.dataset.armed;
+            btn.textContent = "清空全部訂單";
+          }, 3000);
+          return;
+        }
+        clearTimeout(clearConfirmTimer);
+        delete btn.dataset.armed;
+        btn.textContent = "清空全部訂單";
+
+        const oldOrders = [...state.orders];
+        state.orders = [];
+        renderAll();
+
+        if (isCloudReady && currentUser) {
+          for (const ord of oldOrders) {
+            if (!ord.id.startsWith("local-")) {
+              await deleteDoc(doc(db, "artifacts", appId, "public", "data", "bento_orders", ord.id));
+            }
+          }
+        }
+        showToast("已清空全部訂單紀錄");
+      });
+
+      document.getElementById("uiRepoCardsGrid")?.addEventListener("click", async (e) => {
+        const actBtn = e.target.closest("[data-activate-repo-id]");
+        if (actBtn) {
+          const repoId = actBtn.getAttribute("data-activate-repo-id");
+          const repo = state.restaurants.find((r) => r.id === repoId);
+          if (!repo) return;
+
+          if (state.orders.length > 0) {
+            state.pendingSwitchRepo = repo;
+            document.getElementById("uiPendingRepoName").textContent = repo.name;
+            document.getElementById("uiSwitchRepoBanner")?.classList.remove("hidden");
+            return;
+          }
+
+          repo.orderCount = (repo.orderCount || 0) + 1;
+          state.isOrderOpen = true;
+          applyRestaurantToState(repo, true);
+          state.activeTab = "order";
+          renderAll();
+          await syncRestaurantsToCloud();
+          await syncActiveConfigToCloud();
+          showToast(`已開團「${repo.name}」`);
+          return;
+        }
+
+        const multiBtn = e.target.closest("[data-toggle-multi-repo-id]");
+        if (multiBtn) {
+          const repoId = multiBtn.getAttribute("data-toggle-multi-repo-id");
+          const repo = state.restaurants.find((r) => r.id === repoId);
+          if (!repo) return;
+
+          const idx = state.activeRepoIds.indexOf(repoId);
+          if (idx >= 0) {
+            if (state.activeRepoIds.length === 1) {
+              showToast("至少需保留一家開團餐廳", "error");
+              return;
+            }
+            state.activeRepoIds.splice(idx, 1);
+            if (state.activeRepoId === repoId) {
+              const nextRepo = state.restaurants.find((r) => r.id === state.activeRepoIds[0]);
+              if (nextRepo) applyRestaurantToState(nextRepo, false);
+            }
+          } else {
+            repo.orderCount = (repo.orderCount || 0) + 1;
+            applyRestaurantToState(repo, false);
+          }
+          renderAll();
+          await syncRestaurantsToCloud();
+          await syncActiveConfigToCloud();
+          showToast("已更新今日聯開店家清單");
+          return;
+        }
+
+        const editBtn = e.target.closest("[data-edit-repo-id]");
+        if (editBtn) {
+          const repoId = editBtn.getAttribute("data-edit-repo-id");
+          const repo = state.restaurants.find((r) => r.id === repoId);
+          if (!repo) return;
+
+          state.editingRepoId = repo.id;
+          document.getElementById("uiRepoModalTitle").textContent = `編輯餐廳：${repo.name}`;
+          document.getElementById("inputRepoName").value = repo.name || "";
+          document.getElementById("inputRepoPhone").value = repo.phone || "";
+          document.getElementById("inputRepoCategory").value = repo.category || "";
+          document.getElementById("inputRepoCutoff").value = repo.cutoffTime || "10:45 結單";
+          document.getElementById("inputRepoMaps").value = repo.mapsUrl || "";
+          document.getElementById("inputRepoNote").value = repo.note || "";
+          document.getElementById("inputRepoJson").value = JSON.stringify(repo.menu || [], null, 2);
+          document.getElementById("uiRepoJsonError").classList.add("hidden");
+          document.getElementById("modalRepoEditor")?.classList.remove("hidden");
+          return;
+        }
+
+        const delRepoBtn = e.target.closest("[data-delete-repo-id]");
+        if (delRepoBtn) {
+          const repoId = delRepoBtn.getAttribute("data-delete-repo-id");
+          if (state.restaurants.length <= 1) {
+            showToast("至少需保留一家餐廳在資料庫中", "error");
+            return;
+          }
+          state.restaurants = state.restaurants.filter((r) => r.id !== repoId);
+          state.activeRepoIds = state.activeRepoIds.filter((id) => id !== repoId);
+          if (state.activeRepoIds.length === 0) {
+            applyRestaurantToState(state.restaurants[0], true);
+          }
+          renderAll();
+          await syncRestaurantsToCloud();
+          await syncActiveConfigToCloud();
+          showToast("已從資料庫移除該餐廳");
+        }
+      });
+
+      document.getElementById("btnConfirmSwitchClearOrders")?.addEventListener("click", async () => {
+        const repo = state.pendingSwitchRepo;
+        if (!repo) return;
+        const oldOrders = [...state.orders];
+        state.orders = [];
+        repo.orderCount = (repo.orderCount || 0) + 1;
+        state.isOrderOpen = true;
+        applyRestaurantToState(repo, true);
+        state.pendingSwitchRepo = null;
+        document.getElementById("uiSwitchRepoBanner")?.classList.add("hidden");
+        state.activeTab = "order";
+        renderAll();
+
+        if (isCloudReady && currentUser) {
+          for (const ord of oldOrders) {
+            if (!ord.id.startsWith("local-")) {
+              await deleteDoc(doc(db, "artifacts", appId, "public", "data", "bento_orders", ord.id));
+            }
+          }
+        }
+        await syncRestaurantsToCloud();
+        await syncActiveConfigToCloud();
+        showToast(`已清空舊單並開團「${repo.name}」`);
+      });
+
+      document.getElementById("btnConfirmSwitchKeepOrders")?.addEventListener("click", async () => {
+        const repo = state.pendingSwitchRepo;
+        if (!repo) return;
+        repo.orderCount = (repo.orderCount || 0) + 1;
+        state.isOrderOpen = true;
+        applyRestaurantToState(repo, true);
+        state.pendingSwitchRepo = null;
+        document.getElementById("uiSwitchRepoBanner")?.classList.add("hidden");
+        state.activeTab = "order";
+        renderAll();
+        await syncRestaurantsToCloud();
+        await syncActiveConfigToCloud();
+        showToast(`已切換開團為「${repo.name}」`);
+      });
+
+      document.getElementById("btnCancelSwitchRepo")?.addEventListener("click", () => {
+        state.pendingSwitchRepo = null;
+        document.getElementById("uiSwitchRepoBanner")?.classList.add("hidden");
+      });
+
+      document.getElementById("btnOpenNewRepoModal")?.addEventListener("click", () => {
+        state.editingRepoId = null;
+        document.getElementById("uiRepoModalTitle").textContent = "新增餐廳 / 匯入菜單 JSON";
+        document.getElementById("inputRepoName").value = "";
+        document.getElementById("inputRepoPhone").value = "";
+        document.getElementById("inputRepoCategory").value = "精選便當";
+        document.getElementById("inputRepoCutoff").value = "10:45 結單";
+        document.getElementById("inputRepoMaps").value = "";
+        document.getElementById("inputRepoNote").value = "";
+        document.getElementById("inputRepoJson").value = "";
+        document.getElementById("uiRepoJsonError").classList.add("hidden");
+        document.getElementById("modalRepoEditor")?.classList.remove("hidden");
+      });
+
+      const closeRepoModal = () => document.getElementById("modalRepoEditor")?.classList.add("hidden");
+      document.getElementById("btnCloseRepoModal")?.addEventListener("click", closeRepoModal);
+      document.getElementById("btnCancelRepoModal")?.addEventListener("click", closeRepoModal);
+
+      document.getElementById("inputRepoJson")?.addEventListener("input", (e) => {
+        const val = e.target.value.trim();
+        if (!val) return;
+        try {
+          const parsed = JSON.parse(val);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            const nameInput = document.getElementById("inputRepoName");
+            const phoneInput = document.getElementById("inputRepoPhone");
+            if (parsed.restaurantName && nameInput && !nameInput.value.trim()) {
+              nameInput.value = parsed.restaurantName;
+            }
+            if (parsed.restaurantPhone && phoneInput && !phoneInput.value.trim()) {
+              phoneInput.value = parsed.restaurantPhone;
+            }
+          }
+          document.getElementById("uiRepoJsonError")?.classList.add("hidden");
+        } catch (err) {}
+      });
+
+      document.getElementById("btnFillSampleJson")?.addEventListener("click", () => {
+        const sample = {
+          restaurantName: "梁社漢排骨（中山店）",
+          restaurantPhone: "02-2521-9988",
+          menuCategories: [
+            {
+              categoryName: "招牌飯麵",
+              items: [
+                {
+                  name: "炸排骨飯",
+                  price: 120,
+                  options: [
+                    {
+                      name: "客製化加料 (可複選)",
+                      required: false,
+                      allowMultiple: true,
+                      choices: [
+                        { name: "加滷蛋", price: 15 },
+                        { name: "加貢丸湯", price: 35 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  name: "椒麻雞飯",
+                  price: 135,
+                  options: []
+                }
+              ]
+            }
+          ]
+        };
+        document.getElementById("inputRepoJson").value = JSON.stringify(sample, null, 2);
+        document.getElementById("inputRepoName").value = sample.restaurantName;
+        document.getElementById("inputRepoPhone").value = sample.restaurantPhone;
+      });
+
+      document.getElementById("btnSaveRepo")?.addEventListener("click", async () => {
+        const errEl = document.getElementById("uiRepoJsonError");
+        const rawJson = (document.getElementById("inputRepoJson")?.value || "").trim();
+
+        let parsedResult;
+        try {
+          parsedResult = parseMenuJsonInput(rawJson);
+        } catch (err) {
+          if (errEl) {
+            errEl.textContent = `JSON 解析錯誤：${err.message}`;
+            errEl.classList.remove("hidden");
+          }
+          return;
+        }
+
+        const nameVal = (document.getElementById("inputRepoName")?.value || "").trim() || parsedResult.extractedName;
+        const phoneVal = (document.getElementById("inputRepoPhone")?.value || "").trim() || parsedResult.extractedPhone;
+
+        if (!nameVal) {
+          if (errEl) {
+            errEl.textContent = "請填寫餐廳名稱，或在 JSON 中包含 restaurantName 欄位。";
+            errEl.classList.remove("hidden");
+          }
+          return;
+        }
+
+        const catVal = (document.getElementById("inputRepoCategory")?.value || "").trim() || "精選餐點";
+        const cutVal = (document.getElementById("inputRepoCutoff")?.value || "").trim() || "10:45 結單";
+        const mapsVal = (document.getElementById("inputRepoMaps")?.value || "").trim() || generateMapsUrl(nameVal);
+        const noteVal = (document.getElementById("inputRepoNote")?.value || "").trim();
+        const activateNow = Boolean(document.getElementById("chkActivateAfterSave")?.checked);
+
+        let targetRepo = null;
+        if (state.editingRepoId) {
+          targetRepo = state.restaurants.find((r) => r.id === state.editingRepoId);
+          if (targetRepo) {
+            targetRepo.name = nameVal;
+            targetRepo.phone = phoneVal;
+            targetRepo.category = catVal;
+            targetRepo.cutoffTime = cutVal;
+            targetRepo.mapsUrl = mapsVal;
+            targetRepo.note = noteVal;
+            targetRepo.menu = parsedResult.flatMenu;
+          }
+        } else {
+          targetRepo = {
+            id: `repo-${Date.now()}`,
+            name: nameVal,
+            phone: phoneVal,
+            category: catVal,
+            cutoffTime: cutVal,
+            mapsUrl: mapsVal,
+            note: noteVal,
+            orderCount: activateNow ? 1 : 0,
+            menu: parsedResult.flatMenu
+          };
+          state.restaurants.unshift(targetRepo);
+        }
+
+        if (activateNow && targetRepo) {
+          state.isOrderOpen = true;
+          applyRestaurantToState(targetRepo, true);
+          state.activeTab = "order";
+        }
+
+        closeRepoModal();
+        renderAll();
+        await syncRestaurantsToCloud();
+        if (activateNow) await syncActiveConfigToCloud();
+        showToast(`已成功儲存「${nameVal}」（共 ${parsedResult.flatMenu.length} 道餐點）`);
+      });
+
+      let lastWindowWidth = window.innerWidth;
+      window.addEventListener("resize", () => {
+        const currentWidth = window.innerWidth;
+        if (currentWidth !== lastWindowWidth) {
+          lastWindowWidth = currentWidth;
+          if (state.activeTab === "order") {
+            renderMenuGrid();
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. 啟動應用程式
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      tryApplySharedUrlMenu();
+      loadSavedColleagueName();
+      bindAllEvents();
+      renderAll();
+      initFirebaseAndSync();
+    });
+  </script>
+</body>
+</html>
