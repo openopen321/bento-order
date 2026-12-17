@@ -42,14 +42,23 @@
       100% { opacity: 1; transform: translateY(0) scale(1); }
     }
 
+    html {
+      font-size: 20px;
+    }
+
     body {
       font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
-      background-color: var(--paper-bg);
+      background-color: #f4efe6;
+      background-image: url("https://i.pinimg.com/736x/b8/77/2b/b8772b0adab5e52caee3366122065d12.jpg");
+      background-size: cover;
+      background-position: center;
+      background-repeat: repeat;
+      background-attachment: fixed;
       color: var(--text-main);
     }
 
     .font-poster {
-      font-family: "Zen Maru Gothic", "Noto Sans TC", sans-serif;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
     }
 
     .font-calligraphy {
@@ -438,8 +447,8 @@
     <section id="viewAdmin" class="hidden space-y-4">
       <!-- 頂部控制與統計數據列 -->
       <div class="p-4 rounded-2xl bg-white/75 backdrop-blur-md border border-[#c93b32]/25 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <div id="uiOrderStatusControl"></div>
+        <div class="flex flex-wrap items-center gap-3">
+          <div id="uiOrderStatusControl" class="flex flex-wrap items-center gap-2.5"></div>
           <button id="btnCopyShareLink" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs">
             複製開團分享連結
           </button>
@@ -662,6 +671,8 @@
       pendingAdminTab: null,
       adminPassword: "0321",
       isOrderOpen: true,
+      orderStartDate: "",
+      orderEndDate: "",
       restaurants: [],
       activeRepoId: "",
       activeRepoIds: [],
@@ -767,6 +778,8 @@
       try {
         await setDoc(getPublicDocRef("active_session"), {
           isOrderOpen: state.isOrderOpen,
+          orderStartDate: state.orderStartDate,
+          orderEndDate: state.orderEndDate,
           activeRepoId: state.activeRepoId,
           activeRepoIds: state.activeRepoIds,
           adminPassword: state.adminPassword,
@@ -843,6 +856,8 @@
           if (snap.exists()) {
             const d = snap.data();
             if (typeof d.isOrderOpen === "boolean") state.isOrderOpen = d.isOrderOpen;
+            if (typeof d.orderStartDate === "string") state.orderStartDate = d.orderStartDate;
+            if (typeof d.orderEndDate === "string") state.orderEndDate = d.orderEndDate;
             if (d.activeRepoId) state.activeRepoId = d.activeRepoId;
             if (Array.isArray(d.activeRepoIds) && d.activeRepoIds.length > 0) state.activeRepoIds = d.activeRepoIds;
             if (d.adminPassword) state.adminPassword = d.adminPassword;
@@ -939,6 +954,14 @@
           badge.classList.remove("hidden");
           badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span> 本機模式`;
           badge.className = "hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-800";
+        }
+        const errCode = (err && err.code) ? err.code : "unknown";
+        if (errCode === "auth/operation-not-allowed" || errCode === "auth/admin-restricted-operation") {
+          showToast("Firebase 未開啟「匿名登入」，目前為本機模式", "error");
+        } else if (errCode === "permission-denied") {
+          showToast("Firestore 資料庫權限不足，請確認已開啟讀寫規則", "error");
+        } else {
+          showToast(`雲端連線失敗 (${errCode})，目前為本機模式`, "error");
         }
         renderAll();
       }
@@ -1105,7 +1128,19 @@
 
       if (elName) elName.textContent = state.shopName;
       if (elCat) elCat.textContent = state.category;
-      if (elCut) elCut.textContent = state.cutoffTime;
+      if (elCut) {
+        if (state.orderStartDate && state.orderEndDate) {
+          const s = state.orderStartDate.slice(5).replace("-", "/");
+          const e = state.orderEndDate.slice(5).replace("-", "/");
+          elCut.textContent = `${s} ～ ${e} 開放`;
+        } else if (state.orderStartDate) {
+          elCut.textContent = `${state.orderStartDate.slice(5).replace("-", "/")} 起開放`;
+        } else if (state.orderEndDate) {
+          elCut.textContent = `至 ${state.orderEndDate.slice(5).replace("-", "/")} 結單`;
+        } else {
+          elCut.textContent = state.cutoffTime;
+        }
+      }
       if (elPhone) elPhone.textContent = state.phone ? `電話：${state.phone}` : "";
       if (elNote) elNote.textContent = state.note ? `｜ ${state.note}` : "";
       if (elMaps) {
@@ -1742,14 +1777,19 @@
       const statusCtrl = document.getElementById("uiOrderStatusControl");
       if (statusCtrl) {
         statusCtrl.innerHTML = `
-          <button id="btnToggleOrderOpen" type="button"
-            class="px-3.5 py-1.5 rounded-xl text-xs font-black transition shadow-xs ${
-              state.isOrderOpen
-                ? "bg-emerald-700 hover:bg-emerald-800 text-white"
-                : "bg-[#c93b32] hover:bg-[#a62b23] text-[#f6f1e7]"
-            }">
-            ${state.isOrderOpen ? "● 開放點餐中（點此立即結單）" : "■ 已結單（點此重新開放）"}
-          </button>`;
+          <label class="inline-flex items-center gap-2.5 cursor-pointer select-none px-3 py-1.5 rounded-xl bg-white/90 border border-[#c93b32]/25 shadow-xs">
+            <span class="text-xs font-black ${state.isOrderOpen ? "text-emerald-700" : "text-[#c93b32]"}">
+              ${state.isOrderOpen ? "開放點餐" : "已結單"}
+            </span>
+            <input id="toggleOrderOpenSwitch" type="checkbox" class="sr-only peer" ${state.isOrderOpen ? "checked" : ""} />
+            <div class="relative w-12 h-6 bg-[#c93b32] rounded-full transition-colors duration-300 peer-checked:bg-emerald-600 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:shadow-md after:transition-transform after:duration-300 peer-checked:after:translate-x-6"></div>
+          </label>
+          <div class="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/90 border border-[#c93b32]/25 text-xs font-bold text-[#3d2e28]">
+            <span class="text-[#c93b32]">開團日期：</span>
+            <input id="inputOrderStartDate" type="date" value="${escapeHtml(state.orderStartDate)}" class="px-1.5 py-0.5 rounded-lg border border-[#c93b32]/30 bg-white text-xs font-bold focus:outline-none focus:border-[#c93b32]" />
+            <span>～</span>
+            <input id="inputOrderEndDate" type="date" value="${escapeHtml(state.orderEndDate)}" class="px-1.5 py-0.5 rounded-lg border border-[#c93b32]/30 bg-white text-xs font-bold focus:outline-none focus:border-[#c93b32]" />
+          </div>`;
       }
 
       let totalQty = 0;
@@ -2105,22 +2145,32 @@
         saveColleagueName(e.target.value);
       });
       document.getElementById("btnOpenMobileCart")?.addEventListener("click", () => {
-        document.getElementById("mobileCartDrawer")?.classList.remove("translate-x-full");
         document.getElementById("mobileCartBackdrop")?.classList.remove("hidden");
+        document.getElementById("mobileCartDrawer")?.classList.remove("translate-x-full");
       });
-      const closeMobileDrawer = () => {
-        document.getElementById("mobileCartDrawer")?.classList.add("translate-x-full");
+      const closeMobileCart = () => {
         document.getElementById("mobileCartBackdrop")?.classList.add("hidden");
+        document.getElementById("mobileCartDrawer")?.classList.add("translate-x-full");
       };
-      document.getElementById("btnCloseMobileCart")?.addEventListener("click", closeMobileDrawer);
-      document.getElementById("mobileCartBackdrop")?.addEventListener("click", closeMobileDrawer);
+      document.getElementById("btnCloseMobileCart")?.addEventListener("click", closeMobileCart);
+      document.getElementById("mobileCartBackdrop")?.addEventListener("click", closeMobileCart);
 
-      document.getElementById("uiOrderStatusControl")?.addEventListener("click", async (e) => {
-        if (e.target.closest("#btnToggleOrderOpen")) {
-          state.isOrderOpen = !state.isOrderOpen;
+      document.getElementById("uiOrderStatusControl")?.addEventListener("change", async (e) => {
+        if (e.target.id === "toggleOrderOpenSwitch") {
+          state.isOrderOpen = e.target.checked;
           renderAll();
           await syncActiveConfigToCloud();
           showToast(state.isOrderOpen ? "已重新開放點餐！" : "已手動結單，停止同事點餐！");
+        } else if (e.target.id === "inputOrderStartDate") {
+          state.orderStartDate = e.target.value;
+          renderHeader();
+          await syncActiveConfigToCloud();
+          showToast("已更新開團開始日期");
+        } else if (e.target.id === "inputOrderEndDate") {
+          state.orderEndDate = e.target.value;
+          renderHeader();
+          await syncActiveConfigToCloud();
+          showToast("已更新開團結束日期");
         }
       });
 
