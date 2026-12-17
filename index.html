@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>焦糖楓｜辦公室訂便當即時點餐系統</title>
+  <title>焦焦｜吃飯飯摟</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1407,10 +1407,15 @@
         const stampsHtml = (dish.stamps || []).map((st) =>
           `<span class="w-5 h-5 rounded-full border border-[#c93b32] text-[#c93b32] inline-flex items-center justify-center text-[10px] font-bold">${escapeHtml(st)}</span>`
         ).join("");
+        const isSvgIcon = dish.image && (dish.image.toLowerCase().includes(".svg") || dish.image.toLowerCase().includes("openmoji") || dish.image.toLowerCase().includes("fluentui-emoji"));
         const imgHtml = dish.image
-          ? `<div class="mb-2.5 -mx-1 -mt-1 rounded-2xl overflow-hidden aspect-[16/10] bg-white/40 border border-white/60 shadow-xs">
-               <img src="${escapeHtml(dish.image)}" alt="${escapeHtml(dish.name)}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.style.display='none';" />
-             </div>`
+          ? (isSvgIcon
+              ? `<div class="mb-2 flex items-center justify-center w-14 h-14 mx-auto rounded-2xl bg-white/55 border border-white/80 shadow-xs p-2">
+                   <img src="${escapeHtml(dish.image)}" alt="${escapeHtml(dish.name)}" loading="lazy" class="w-full h-full object-contain drop-shadow-xs" onerror="this.parentElement.style.display='none';" />
+                 </div>`
+              : `<div class="mb-2.5 -mx-1 -mt-1 rounded-2xl overflow-hidden aspect-[16/10] bg-white/40 border border-white/60 shadow-xs">
+                   <img src="${escapeHtml(dish.image)}" alt="${escapeHtml(dish.name)}" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.style.display='none';" />
+                 </div>`)
           : "";
 
         htmlParts.push(`
